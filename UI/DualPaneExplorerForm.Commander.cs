@@ -36,7 +36,7 @@ internal sealed partial class DualPaneExplorerForm
             WrapContents = false,
             Margin = Padding.Empty,
             Padding = new Padding(4, 1, 0, 0),
-            BackColor = pane.BackColor,
+            BackColor = _commandBarBg, // the command bar's color, as the row of icons above it
             AccessibleName = $"{(pane == _leftFilesPane ? "Left" : "Right")} pane commands",
             AccessibleRole = AccessibleRole.ToolBar
         };
