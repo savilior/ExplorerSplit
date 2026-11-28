@@ -41,9 +41,17 @@ internal sealed partial class DualPaneExplorerForm
             AccessibleRole = AccessibleRole.ToolBar
         };
 
+        // A divider line between the strip and the column headers below it
+        strip.Paint += (_, e) =>
+        {
+            using Pen divider = new(_borderColor);
+            e.Graphics.DrawLine(divider, 0, strip.Height - 1, strip.Width, strip.Height - 1);
+        };
+        strip.Resize += (_, _) => strip.Invalidate();
+
         void Add(string tooltip, Action<Graphics, Rectangle, Color> icon, Action<ExplorerTabInstance> run)
         {
-            Control button = CreateVectorIconButton(tooltip, 28, PaneActionStripHeight - 2, icon, () =>
+            Control button = CreateVectorIconButton(tooltip, 28, PaneActionStripHeight - 3, icon, () =>
             {
                 SetSelectedPane(pane, moveTreeHighlight: false);
                 if (pane.ActiveTab is { } tab)
