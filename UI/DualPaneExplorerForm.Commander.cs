@@ -17,6 +17,50 @@ internal sealed partial class DualPaneExplorerForm
     {
         _functionKeyBar.Visible = _isSplitEnabled;
         LayoutFunctionKeyBar();
+        _leftFilesPane.ShowActionStrip(_isSplitEnabled);
+        _rightFilesPane.ShowActionStrip(_isSplitEnabled);
+    }
+
+    /// <summary>Height of a pane's action strip: the height of the file list's column header row.</summary>
+    private const int PaneActionStripHeight = 25;
+
+    /// <summary>
+    /// The strip above a pane's file list in split mode: Up, Cut, Copy and Paste for that pane
+    /// (a click also makes it the active pane), so the commands are close to the files they act on.
+    /// </summary>
+    private void AddPaneActionStrip(TabbedExplorerPane pane)
+    {
+        FlowLayoutPanel strip = new()
+        {
+            Height = PaneActionStripHeight,
+            WrapContents = false,
+            Margin = Padding.Empty,
+            Padding = new Padding(4, 1, 0, 0),
+            BackColor = pane.BackColor,
+            AccessibleName = $"{(pane == _leftFilesPane ? "Left" : "Right")} pane commands",
+            AccessibleRole = AccessibleRole.ToolBar
+        };
+
+        void Add(string tooltip, Action<Graphics, Rectangle, Color> icon, Action<ExplorerTabInstance> run)
+        {
+            Control button = CreateVectorIconButton(tooltip, 28, PaneActionStripHeight - 2, icon, () =>
+            {
+                SetSelectedPane(pane, moveTreeHighlight: false);
+                if (pane.ActiveTab is { } tab)
+                {
+                    run(tab);
+                    tab.FocusFileListView();
+                }
+            });
+            button.Margin = new Padding(0, 0, 2, 0);
+            strip.Controls.Add(button);
+        }
+
+        Add("Up one folder (Alt+Up)", DrawUpIcon, tab => tab.NavigateRelative(ShellBrowserInterop.SBSP_PARENT));
+        Add("Cut (Ctrl+X)", DrawCutScissorsIcon, tab => tab.CutSelection());
+        Add("Copy (Ctrl+C)", DrawCopyPagesIcon, tab => tab.InvokeShellVerb("copy"));
+        Add("Paste (Ctrl+V)", DrawPasteClipboardIcon, tab => tab.InvokeShellVerb("paste", onBackground: true));
+        pane.SetActionStrip(strip);
     }
 
     /// <summary>

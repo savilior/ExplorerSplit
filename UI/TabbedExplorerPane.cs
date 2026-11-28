@@ -38,6 +38,26 @@ internal sealed class TabbedExplorerPane : Panel
         Controls.Add(_contentContainer);
     }
 
+    private Control? _actionStrip;
+
+    /// <summary>Puts <paramref name="strip"/> above the file list (hidden until <see cref="ShowActionStrip"/>).</summary>
+    public void SetActionStrip(Control strip)
+    {
+        _actionStrip = strip;
+        strip.Dock = DockStyle.Top;
+        strip.Visible = false;
+        Controls.Add(strip); // after the content, so it docks first and the file list fills below it
+    }
+
+    public void ShowActionStrip(bool show)
+    {
+        if (_actionStrip is not null && _actionStrip.Visible != show)
+        {
+            _actionStrip.Visible = show;
+            ActiveTab?.SyncRect();
+        }
+    }
+
     public string PaneName { get; }
     public ExplorerTabInstance? ActiveTab { get; private set; }
     public bool IsActivePane { get; private set; }

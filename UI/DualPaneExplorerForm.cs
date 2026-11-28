@@ -600,6 +600,9 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         _leftFilesPane = new TabbedExplorerPane("LEFT PANE", _isDarkMode);
         _rightFilesPane = new TabbedExplorerPane("RIGHT PANE", _isDarkMode);
 
+        AddPaneActionStrip(_leftFilesPane);
+        AddPaneActionStrip(_rightFilesPane);
+
         _leftFilesPane.PaneSelected += pane => SetSelectedPane(pane);
         _rightFilesPane.PaneSelected += pane => SetSelectedPane(pane);
 
@@ -3695,6 +3698,14 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
             }
         }
 
+        // Keys pressed with Alt come as WM_SYSKEYDOWN. Only the window's own Alt keys are taken;
+        // the rest (Alt+F4, Alt+Space, menu access keys) go on to Windows.
+        if (m.Msg == NativeMethods.WM_SYSKEYDOWN && (Form.ActiveForm == this || _tourKeyModifiers is not null) &&
+            HandleAltKey(m.HWnd, (Keys)m.WParam.ToInt32() & Keys.KeyCode, _tourKeyModifiers ?? Control.ModifierKeys))
+        {
+            return true;
+        }
+
         if (m.Msg == NativeMethods.WM_KEYDOWN && (Form.ActiveForm == this || _tourKeyModifiers is not null))
         {
             Keys keyCode = (Keys)m.WParam.ToInt32() & Keys.KeyCode;
@@ -3742,7 +3753,6 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
             }
 
             if ((modifiers == Keys.Control && keyCode == Keys.L) ||
-                (modifiers == Keys.Alt && keyCode == Keys.D) ||
                 (modifiers == Keys.None && keyCode == Keys.F4))
             {
                 EnterAddressEditMode();
@@ -3806,34 +3816,6 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
                     return true;
                 }
 
-                // Alt+Left (Back), Alt+Right (Forward), Alt+Up (Up one level), Alt+Enter (Properties)
-                if (modifiers == Keys.Alt)
-                {
-                    if (keyCode == Keys.Left)
-                    {
-                        _selectedPane.ActiveTab?.NavigateRelative(ShellBrowserInterop.SBSP_NAVIGATEBACK);
-                        return true;
-                    }
-
-                    if (keyCode == Keys.Right)
-                    {
-                        _selectedPane.ActiveTab?.NavigateRelative(ShellBrowserInterop.SBSP_NAVIGATEFORWARD);
-                        return true;
-                    }
-
-                    if (keyCode == Keys.Up)
-                    {
-                        _selectedPane.ActiveTab?.NavigateRelative(ShellBrowserInterop.SBSP_PARENT);
-                        return true;
-                    }
-
-                    if (keyCode == Keys.Return)
-                    {
-                        _selectedPane.ActiveTab?.InvokeShellVerb("properties");
-                        return true;
-                    }
-                }
-
                 if (modifiers == Keys.None && keyCode == Keys.F2)
                 {
                     _selectedPane.ActiveTab?.InvokeShellVerb("rename");
@@ -3870,6 +3852,54 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The window's keys pressed with Alt (they come as WM_SYSKEYDOWN): Alt+D edits the address;
+    /// outside text fields Alt+Left / Alt+Right go back / forward, Alt+Up goes up a folder and
+    /// Alt+Enter shows Properties (of the selection, or of the folder when nothing is selected).
+    /// </summary>
+    private bool HandleAltKey(IntPtr hwnd, Keys keyCode, Keys modifiers)
+    {
+        if (IsSplitToggleHotkey(keyCode, modifiers))
+        {
+            ToggleDualPaneSplit();
+            return true;
+        }
+
+        if (modifiers != Keys.Alt)
+        {
+            return false;
+        }
+
+        if (keyCode == Keys.D)
+        {
+            EnterAddressEditMode();
+            return true;
+        }
+
+        if (IsTextEditControlFocused(hwnd) || _selectedPane.ActiveTab is not { } tab)
+        {
+            return false;
+        }
+
+        switch (keyCode)
+        {
+            case Keys.Left:
+                tab.NavigateRelative(ShellBrowserInterop.SBSP_NAVIGATEBACK);
+                return true;
+            case Keys.Right:
+                tab.NavigateRelative(ShellBrowserInterop.SBSP_NAVIGATEFORWARD);
+                return true;
+            case Keys.Up:
+                tab.NavigateRelative(ShellBrowserInterop.SBSP_PARENT);
+                return true;
+            case Keys.Return:
+                tab.InvokeShellVerb("properties", onBackground: tab.GetSelectedItemCount() == 0);
+                return true;
+            default:
+                return false;
+        }
     }
 
     private bool IsTextEditControlFocused(IntPtr hwnd)

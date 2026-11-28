@@ -33,7 +33,7 @@ Split mode and its keyboard control are inspired by the dual-pane file managers 
 - **Follows File Explorer's Folder Options** — new windows and tabs open to the *Open File Explorer to* location (Home, This PC or Downloads); hidden files, extensions, check boxes and the other view options come from the native views.
 - **Explorer2 button on File Explorer's title bar** — click the Explorer2 icon on a native File Explorer window to open that folder in Explorer2's split view.
 - **Tray app** — runs in the background, opens new windows instantly, optional start with Windows.
-- Light and dark mode follow the Windows theme, or pick one in the tray menu or **...** → **Preferences** (**Theme**); it applies at once.
+- Light and dark mode follow the Windows theme, or pick one in **...** → **Preferences** (**Theme**); it applies at once.
 - **Guided tour** — **...** → **Take the tour** shows the main features in a demo window, with a voice and captions. See [Guided tour](#guided-tour).
 
 ## Requirements
@@ -156,7 +156,7 @@ A new window starts with the keyboard in the file list.
 
 ### Favorites
 
-The top of the navigation pane shows fixed rows: **Home**, **Gallery**, the **Recycle Bin** (drop files on it to delete them, right-click → **Empty Recycle Bin**), **Desktop**, **Downloads** and **Documents**. Drag them to change their order; turn each on or off with **Navigation Pane Top Section...** in the tray menu. Under a divider come your **Favorites**, in place of File Explorer's Quick access pins. The first time it starts with a copy of your Quick access pins; after that it is Explorer2's own list (Quick access itself is never changed). It is saved in `%APPDATA%\Explorer2\favorites.json` and shared by all Explorer2 windows.
+The top of the navigation pane shows fixed rows: **Home**, **Gallery**, the **Recycle Bin** (drop files on it to delete them, right-click → **Empty Recycle Bin**), **Desktop**, **Downloads** and **Documents**. Drag them to change their order; turn each on or off with **Navigation Pane Top Section...** in **...** → **Preferences**. Under a divider come your **Favorites**, in place of File Explorer's Quick access pins. The first time it starts with a copy of your Quick access pins; after that it is Explorer2's own list (Quick access itself is never changed). It is saved in `%APPDATA%\Explorer2\favorites.json` and shared by all Explorer2 windows.
 
 Favorites are links: adding, moving or removing them never touches the folders and files themselves. A link to a folder can hold nested links. Below the Favorites, the folder tree lists the sources (OneDrive, This PC, Network), folded.
 
@@ -173,11 +173,13 @@ Favorites are links: adding, moving or removing them never touches the folders a
 | Rename / remove | Right-click → **Rename** (**F2**) / **Unpin from Favorites** (**Del**). Removing a favorite never touches the folder or file itself |
 | Use the keyboard | **Ctrl+Shift+E**, then the arrow keys (a folder opens as you move onto it), **Right** / **Left** open and close a group or a link's nested links, **Enter** opens. **Down** at the end continues into the folder tree |
 
-A favorite whose folder or file can't be found (moved, deleted, drive not connected) is shown dimmed; clicking it offers to remove it. To go back to the native Quick access pins, turn off **Favorites in Navigation Pane** in the tray menu.
+A favorite whose folder or file can't be found (moved, deleted, drive not connected) is shown dimmed; clicking it offers to remove it. To go back to the native Quick access pins, turn off **Favorites in Navigation Pane** in **...** → **Preferences**.
 
 ### Split mode
 
-Toggle with **Ctrl+Shift+S** (changeable from the tray menu) or the **Split** button. **Tab** switches between the left and right pane; **Ctrl+Shift+E** goes to the navigation pane and **Tab** comes back to the active pane.
+Toggle with **Ctrl+Shift+S** (changeable in **...** → **Preferences**) or the **Split** button. **Tab** switches between the left and right pane; **Ctrl+Shift+E** goes to the navigation pane and **Tab** comes back to the active pane.
+
+Each pane has a small strip above its column headers with **Up**, **Cut**, **Copy** and **Paste** for that pane (a click also makes it the active pane), so you can copy in one pane and paste in the other without reaching for the command bar.
 
 | Key | Action |
 |---|---|
@@ -215,14 +217,12 @@ The automatic view uses the Windows previewer for PDF and Office files, shows im
 
 Click **Preview** in the command bar. It uses the same preview handlers as File Explorer. Office does not preview files downloaded from the internet until they are unblocked (file **Properties → Unblock**).
 
-### Tray menu
+### Preferences
 
-The same settings are also in every window under **...** → **Preferences**.
+Every window has the settings under **...** → **Preferences**.
 
 | Item | What it does |
 |---|---|
-| **New Explorer2 Window** | Opens a new window |
-| **Take the Tour** | Plays the [guided tour](#guided-tour) in a demo window |
 | **Replace Default File Explorer** | Opens folders and **Win+E** in Explorer2 |
 | **Start in Split Mode by Default** | New windows open with two panes |
 | **Always Use Details View & Group: None** | Forces Details view without grouping in every folder |
@@ -234,9 +234,18 @@ The same settings are also in every window under **...** → **Preferences**.
 | **Default Right-Pane Path** | What the right pane opens: same folder as the left, Home, or a custom folder |
 | **Theme** | **Use Windows Setting** (default), **Light** or **Dark**. Applies at once: open windows reopen in place with the same tabs and folders |
 | **Run at Windows Startup** | Starts Explorer2 in the background when you sign in |
-| **Close All Windows** / **Exit** | Close every window / quit Explorer2 |
 
 Settings are stored in `%APPDATA%\Explorer2\settings.json`.
+
+### Tray menu
+
+The tray icon is a helper: double-click it for a new window, or right-click it for these.
+
+| Item | What it does |
+|---|---|
+| **New Explorer2 Window** | Opens a new window |
+| **Take the Tour** | Plays the [guided tour](#guided-tour) in a demo window |
+| **Close All Windows** / **Exit** | Close every window / quit Explorer2 |
 
 ## Building for development
 

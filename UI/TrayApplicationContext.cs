@@ -23,8 +23,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ToolStripMenuItem _newWindowItem;
     private readonly ToolStripMenuItem _unpairAllItem;
     private readonly ContextMenuStrip _menu;
-    private readonly ToolStripSeparator _preferencesEnd;
-    private List<ToolStripItem> _trayPreferenceItems = new();
 
     private IntPtr _lastExplorerHwnd;
     private bool _isHotkeyRegistered;
@@ -55,15 +53,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _newWindowItem = new ToolStripMenuItem("New Explorer2 Window", null, (_, _) => _splitManager.OpenNewWindow());
         _unpairAllItem = new ToolStripMenuItem("Close All Windows", null, (_, _) => _splitManager.UnpairAll(closeSecondary: false));
         ToolStripMenuItem exitItem = new("Exit", null, (_, _) => ExitApplication());
-        _preferencesEnd = new ToolStripSeparator();
 
-        // The preferences between the two separators are rebuilt each time the menu opens, from the
-        // same list a window's "..." > Preferences shows
+        // The tray is a helper: windows and exit only. The settings are in a window's "..." > Preferences.
         _menu = new ContextMenuStrip();
         _menu.Items.AddRange([
             _newWindowItem,
             new ToolStripSeparator(),
-            _preferencesEnd,
             _unpairAllItem,
             exitItem
         ]);
@@ -71,11 +66,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         {
             _menu.Items.Insert(1, new ToolStripMenuItem("Take the Tour", null, (_, _) => TourLauncher.Launch()));
         }
-        _menu.Opening += (_, _) =>
-        {
-            RebuildTrayPreferences();
-            SyncMenuState();
-        };
+        _menu.Opening += (_, _) => SyncMenuState();
 
         _notifyIcon = new NotifyIcon
         {
@@ -417,8 +408,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
 
     /// <summary>
-    /// The preferences (the tray menu's settings), made fresh with their current state. The tray menu
-    /// and every window's "..." > Preferences use this list, so they always match.
+    /// The preferences, made fresh with their current state, for a window's "..." > Preferences.
     /// </summary>
     internal List<ToolStripItem> CreatePreferenceItems(PreferenceItemFactory make)
     {
@@ -453,24 +443,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
             themeMenu,
             make("Run at Windows Startup", OnToggleStartup, StartupManager.IsEnabled(), false)
         ];
-    }
-
-    // Only when the menu opens: the setting handlers run from these items' clicks
-    private void RebuildTrayPreferences()
-    {
-        foreach (ToolStripItem old in _trayPreferenceItems)
-        {
-            _menu.Items.Remove(old);
-            old.Dispose();
-        }
-
-        _trayPreferenceItems = CreatePreferenceItems((text, onClick, isChecked, _) =>
-            new ToolStripMenuItem(text, null, onClick) { Checked = isChecked });
-        int insertAt = _menu.Items.IndexOf(_preferencesEnd);
-        for (int i = 0; i < _trayPreferenceItems.Count; i++)
-        {
-            _menu.Items.Insert(insertAt + i, _trayPreferenceItems[i]);
-        }
     }
 
     private void SyncMenuState()
