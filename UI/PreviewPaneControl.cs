@@ -26,6 +26,29 @@ internal sealed class PreviewPaneControl : Panel
 
     private string? _lastPath;
 
+    private const int GripWidth = 5;
+    private const int MinPaneWidth = 200;
+    private const int MinFilesWidth = 300;
+    private int? _dragStartX;
+    private int _dragStartWidth;
+
+    /// <summary>A drag of the left edge finished: the width is saved for new windows too.</summary>
+    private void EndResize()
+    {
+        if (_dragStartX is null)
+        {
+            return;
+        }
+
+        _dragStartX = null;
+        if (Width != _dragStartWidth)
+        {
+            Configuration.AppSettings settings = Configuration.AppSettings.Load();
+            settings.PreviewPaneWidth = Width;
+            settings.Save();
+        }
+    }
+
     public PreviewPaneControl(bool isDarkMode)
     {
         Color bg = isDarkMode ? Color.FromArgb(28, 28, 32) : Color.FromArgb(249, 249, 252);
@@ -38,17 +61,47 @@ internal sealed class PreviewPaneControl : Panel
         _monoFont = new Font("Consolas", 9f, FontStyle.Regular);
 
         Dock = DockStyle.Right;
-        Width = 290;
+        Width = Math.Max(MinPaneWidth, Configuration.AppSettings.Load().PreviewPaneWidth);
         BackColor = bg;
         ForeColor = fg;
         Visible = false;
 
+        // The left edge: a 1-pixel line inside a wider grip that resizes the pane
         Panel leftBorder = new()
         {
             Dock = DockStyle.Left,
-            Width = 1,
-            BackColor = border
+            Width = GripWidth,
+            BackColor = bg,
+            Cursor = Cursors.SizeWE
         };
+        leftBorder.Paint += (_, e) =>
+        {
+            using Pen line = new(border);
+            e.Graphics.DrawLine(line, 0, 0, 0, leftBorder.Height);
+        };
+        leftBorder.MouseDown += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                _dragStartX = Cursor.Position.X;
+                _dragStartWidth = Width;
+            }
+        };
+        leftBorder.MouseMove += (_, e) =>
+        {
+            if (_dragStartX is int startX && e.Button == MouseButtons.Left)
+            {
+                int max = Math.Max(MinPaneWidth, (Parent?.ClientSize.Width ?? 1000) - MinFilesWidth);
+                int width = Math.Clamp(_dragStartWidth + startX - Cursor.Position.X, MinPaneWidth, max);
+                if (width != Width)
+                {
+                    Width = width;
+                    Parent?.Update(); // redraw the file panes while dragging
+                }
+            }
+        };
+        leftBorder.MouseUp += (_, _) => EndResize();
+        leftBorder.MouseCaptureChanged += (_, _) => EndResize();
 
         Panel headerPanel = new()
         {

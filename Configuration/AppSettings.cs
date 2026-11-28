@@ -111,6 +111,18 @@ internal sealed class AppSettings
     }
 
     /// <summary>
+    /// Width of the preview pane, set by dragging its left edge. Shared by every AppSettings object,
+    /// like <see cref="AskBeforeCopyMove"/>, so a save from an older copy never undoes a drag.
+    /// </summary>
+    public int PreviewPaneWidth
+    {
+        get => _previewPaneWidth;
+        set => _previewPaneWidth = value;
+    }
+
+    private static int _previewPaneWidth = 290;
+
+    /// <summary>
     /// The guided tour was started on the first run (a settings file from before the tour, without
     /// this value, reads as true). Only a new user's first run gets false, from <see cref="Load"/>
     /// (see <see cref="IsNewUser"/>).

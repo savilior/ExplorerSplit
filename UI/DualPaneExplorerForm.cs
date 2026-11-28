@@ -630,6 +630,12 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         _rightFilesPane.ActiveTabNavigated += OnActiveTabNavigated;
 
         _previewPane = new PreviewPaneControl(_isDarkMode);
+        _previewPane.SizeChanged += (_, _) =>
+        {
+            // Dragging the preview pane's edge: the file views follow
+            _titleTabBar.Invalidate();
+            SyncAllPaneViewRects();
+        };
 
         _filesSplit.Panel1.Controls.Add(_leftFilesPane);
         _filesSplit.Panel2.Controls.Add(_rightFilesPane);
