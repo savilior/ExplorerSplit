@@ -76,6 +76,19 @@ internal static class BunnyArt
             g.TranslateTransform(-32, -40);
         }
 
+        if (BunnySprites.Available)
+        {
+            // Pictures from the Bunny folder take over from the drawn-in-code bunny
+            BunnySprites.Draw(g, pose, groundY: 50);
+            if (pose.Kind == BunnyPoseKind.Sleep)
+            {
+                DrawZ(g, pose.ZPhase);
+            }
+
+            g.Restore(state);
+            return;
+        }
+
         using Pen ink = new(Ink, 1.35f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round };
         using Pen fine = new(Color.FromArgb(150, Ink), 0.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round };
 
@@ -198,11 +211,15 @@ internal static class BunnyArt
         DrawHaunch(g, fine, 11, 38.5f, 21, 11.5f);
         Foot(g, ink, fine, 41, 46, 10, 4.5f);
         DrawHead(g, pose with { EyesClosed = true }, ink, fine, 46, 40.5f, 10, earAngle: -80);
+        DrawZ(g, pose.ZPhase);
+    }
 
-        // A small "z" drifting up and fading
-        int alpha = Math.Clamp((int)(230 * (1 - pose.ZPhase)), 0, 255);
+    /// <summary>A small "z" drifting up and fading over a sleeping bunny.</summary>
+    private static void DrawZ(Graphics g, float phase)
+    {
+        int alpha = Math.Clamp((int)(230 * (1 - phase)), 0, 255);
         using Pen z = new(Color.FromArgb(alpha, Ink), 1.3f) { LineJoin = LineJoin.Round };
-        float zx = 52 + pose.ZPhase * 5, zy = 27 - pose.ZPhase * 22, zs = 3 + pose.ZPhase * 2.5f;
+        float zx = 52 + phase * 5, zy = 27 - phase * 22, zs = 3 + phase * 2.5f;
         g.DrawLines(z, new[]
         {
             new PointF(zx, zy), new PointF(zx + zs, zy), new PointF(zx, zy + zs), new PointF(zx + zs, zy + zs)
