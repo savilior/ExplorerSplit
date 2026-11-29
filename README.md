@@ -52,7 +52,7 @@ Split mode and its keyboard control are inspired by the dual-pane file managers 
 3. Run `Explorer2.exe`. An Explorer2 window opens and an icon appears in the notification area (system tray).
 
    The app isn't code-signed yet, so Windows SmartScreen may show *"Windows protected your PC"* the first time. Click **More info → Run anyway**.
-4. Optional — right-click the tray icon and turn on **Run at Windows Startup** and/or **Replace Default File Explorer** (opens folders and **Win+E** in Explorer2).
+4. Optional — in an Explorer2 window, open **"..." → Preferences** and turn on **Run at Windows Startup** and/or **Replace Default File Explorer** (opens folders and **Win+E** in Explorer2; **Alt+Shift+E** still opens the native File Explorer).
 
 ### Build from source
 
@@ -85,9 +85,9 @@ Split mode and its keyboard control are inspired by the dual-pane file managers 
 
    An Explorer2 window opens and an icon appears in the notification area (system tray). Pin `Explorer2.exe` to Start or the taskbar if you like.
 
-5. **Optional** — right-click the tray icon and turn on:
+5. **Optional** — in an Explorer2 window, open **"..." → Preferences** and turn on:
    - **Run at Windows Startup** to keep Explorer2 ready in the background.
-   - **Replace Default File Explorer** to open folders and **Win+E** in Explorer2.
+   - **Replace Default File Explorer** to open folders and **Win+E** in Explorer2 (**Alt+Shift+E** still opens the native File Explorer).
 
 ### Updating
 
@@ -100,7 +100,7 @@ dotnet publish Explorer2.csproj -c Release -r win-x64 --self-contained false -o 
 
 ### Uninstalling
 
-1. Right-click the tray icon and turn **off** *Replace Default File Explorer* and *Run at Windows Startup* (this restores Windows' own settings).
+1. In an Explorer2 window, open **"..." → Preferences** and turn **off** *Replace Default File Explorer* and *Run at Windows Startup* (this restores Windows' own settings).
 2. Click **Exit**.
 3. Delete the install folder (`%LOCALAPPDATA%\Programs\Explorer2`) and the settings folder (`%APPDATA%\Explorer2`).
 
@@ -223,7 +223,7 @@ Every window has the settings under **...** → **Preferences**.
 
 | Item | What it does |
 |---|---|
-| **Replace Default File Explorer** | Opens folders and **Win+E** in Explorer2 |
+| **Replace Default File Explorer** | Opens folders and **Win+E** in Explorer2. **Alt+Shift+E** opens the native File Explorer, which stays open |
 | **Start in Split Mode by Default** | New windows open with two panes |
 | **Always Use Details View & Group: None** | Forces Details view without grouping in every folder |
 | **Enable Title Bar Toggle Button** | Shows a split button on native File Explorer windows |

@@ -19,6 +19,11 @@ internal sealed class SplitManager : IDisposable
     private IntPtr _keyboardHookHandle;
     private bool _disposed;
 
+    // Native File Explorer windows opened with Alt+Shift+E: Replace Default leaves them open.
+    private readonly HashSet<IntPtr> _nativeAllowed = new();
+    private HashSet<IntPtr> _nativeLaunchExisting = new();
+    private DateTime _nativeLaunchUntil = DateTime.MinValue;
+
     public event Action? StateChanged;
     public event Action<IntPtr>? ForegroundWindowChanged;
     public event Action<IntPtr>? TrackedExplorerMoved;
@@ -312,26 +317,80 @@ internal sealed class SplitManager : IDisposable
             NativeMethods.KBDLLHOOKSTRUCT hookInfo = Marshal.PtrToStructure<NativeMethods.KBDLLHOOKSTRUCT>(lParam);
             if (hookInfo.vkCode == NativeMethods.VK_E)
             {
-                bool winPressed = (NativeMethods.GetAsyncKeyState(NativeMethods.VK_LWIN) & 0x8000) != 0 ||
-                                  (NativeMethods.GetAsyncKeyState(NativeMethods.VK_RWIN) & 0x8000) != 0;
+                static bool Down(int vk) => (NativeMethods.GetAsyncKeyState(vk) & 0x8000) != 0;
+                bool winPressed = Down(NativeMethods.VK_LWIN) || Down(NativeMethods.VK_RWIN);
 
                 if (winPressed)
                 {
-                    if (_uiSyncContext is not null)
-                    {
-                        _uiSyncContext.Post(_ => OpenNewWindow(), null);
-                    }
-                    else
-                    {
-                        OpenNewWindow();
-                    }
+                    RunOnUi(() => OpenNewWindow());
+                    return new IntPtr(1);
+                }
 
+                // Alt+Shift+E opens the native File Explorer, which Replace Default leaves open
+                if (Down(NativeMethods.VK_MENU) && Down(NativeMethods.VK_SHIFT) && !Down(NativeMethods.VK_CONTROL))
+                {
+                    RunOnUi(OpenNativeExplorer);
                     return new IntPtr(1);
                 }
             }
         }
 
         return NativeMethods.CallNextHookEx(_keyboardHookHandle, nCode, wParam, lParam);
+    }
+
+    private void RunOnUi(Action action)
+    {
+        if (_uiSyncContext is not null)
+        {
+            _uiSyncContext.Post(_ => action(), null);
+        }
+        else
+        {
+            action();
+        }
+    }
+
+    /// <summary>
+    /// Opens a native File Explorer window (as Win+E does without Explorer2). The first new
+    /// Explorer window in the next few seconds is left open by Replace Default File Explorer.
+    /// </summary>
+    public void OpenNativeExplorer()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _nativeLaunchExisting = new HashSet<IntPtr>(ExplorerDetector.GetAllExplorerWindows());
+        _nativeLaunchUntil = DateTime.UtcNow.AddSeconds(6);
+        try
+        {
+            string explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            using Process? process = Process.Start(new ProcessStartInfo(explorer) { UseShellExecute = false });
+        }
+        catch
+        {
+            _nativeLaunchUntil = DateTime.MinValue;
+        }
+    }
+
+    /// <summary>The window is a native File Explorer opened with Alt+Shift+E, so it stays open.</summary>
+    private bool IsAllowedNative(IntPtr hwnd)
+    {
+        _nativeAllowed.RemoveWhere(h => !NativeMethods.IsWindow(h));
+        if (_nativeAllowed.Contains(hwnd))
+        {
+            return true;
+        }
+
+        if (DateTime.UtcNow < _nativeLaunchUntil && !_nativeLaunchExisting.Contains(hwnd))
+        {
+            _nativeAllowed.Add(hwnd);
+            _nativeLaunchUntil = DateTime.MinValue;
+            return true;
+        }
+
+        return false;
     }
 
     private void OnWinEvent(
@@ -404,7 +463,8 @@ internal sealed class SplitManager : IDisposable
 
     private async Task InterceptNativeExplorerAsync(IntPtr explorerHwnd)
     {
-        if (_disposed || !_settings.ReplaceDefaultExplorer || !ExplorerDetector.IsExplorerWindow(explorerHwnd))
+        if (_disposed || !_settings.ReplaceDefaultExplorer || !ExplorerDetector.IsExplorerWindow(explorerHwnd) ||
+            IsAllowedNative(explorerHwnd))
         {
             return;
         }
