@@ -409,6 +409,8 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
 
         navAddressSearchRow.Controls.Add(addressFrame);
         navAddressSearchRow.Controls.Add(searchOuter);
+        _addressFrame = addressFrame;
+        _searchFrame = searchFrame;
         navAddressSearchRow.Controls.Add(navButtons);
 
         Panel navDivider = new()
@@ -697,13 +699,48 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
     }
 
     private Bunny.BunnyCompanion? _bunny;
+    private Control? _addressFrame;
+    private Control? _searchFrame;
+
+    /// <summary>Where the bunny can go, in screen coordinates: address bar, search box, tabs, status bar, resize bars.</summary>
+    internal Bunny.BunnyHabitat GetBunnyHabitat()
+    {
+        static Rectangle OnScreen(Control? c) =>
+            c is { IsHandleCreated: true, Visible: true } ? c.RectangleToScreen(c.ClientRectangle) : Rectangle.Empty;
+
+        List<Rectangle> tabs = _titleTabBar.IsHandleCreated
+            ? _titleTabHits.Select(h => _titleTabBar.RectangleToScreen(h.TabBounds)).ToList()
+            : [];
+
+        // The bars that resize the panes: navigation pane | files, left | right pane, files | preview
+        List<int> bars = [];
+        if (_mainSplit.IsHandleCreated && !_mainSplit.Panel1Collapsed)
+        {
+            Rectangle r = _mainSplit.RectangleToScreen(_mainSplit.SplitterRectangle);
+            bars.Add(r.Left + r.Width / 2);
+        }
+
+        if (_isSplitEnabled && _filesSplit.IsHandleCreated && !_filesSplit.Panel2Collapsed)
+        {
+            Rectangle r = _filesSplit.RectangleToScreen(_filesSplit.SplitterRectangle);
+            bars.Add(r.Left + r.Width / 2);
+        }
+
+        if (_previewPane is { Visible: true, IsHandleCreated: true })
+        {
+            bars.Add(_previewPane.RectangleToScreen(_previewPane.ClientRectangle).Left);
+        }
+
+        bars.Sort();
+        return new Bunny.BunnyHabitat(Bounds, OnScreen(_addressFrame), OnScreen(_searchFrame), tabs, OnScreen(_statusBarPanel), bars);
+    }
 
     /// <summary>Shows or removes the bunny on this window's edge (Preferences > Bunny Companion).</summary>
     internal void SetBunny(bool on)
     {
         if (on && _bunny is null && !IsDisposed)
         {
-            _bunny = new Bunny.BunnyCompanion(this);
+            _bunny = new Bunny.BunnyCompanion(this, GetBunnyHabitat);
         }
         else if (!on && _bunny is not null)
         {
