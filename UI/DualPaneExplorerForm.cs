@@ -696,10 +696,33 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         }
     }
 
+    private Bunny.BunnyCompanion? _bunny;
+
+    /// <summary>Shows or removes the bunny on this window's edge (Preferences > Bunny Companion).</summary>
+    internal void SetBunny(bool on)
+    {
+        if (on && _bunny is null && !IsDisposed)
+        {
+            _bunny = new Bunny.BunnyCompanion(this);
+        }
+        else if (!on && _bunny is not null)
+        {
+            _bunny.Dispose();
+            _bunny = null;
+        }
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        SetBunny(false);
+        base.OnFormClosed(e);
+    }
+
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
         AppTheme.AllowDarkForWindowTree(Handle);
+        SetBunny(AppSettings.Load().BunnyCompanion);
 
         try
         {

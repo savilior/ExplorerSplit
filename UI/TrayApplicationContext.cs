@@ -293,6 +293,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
 
     /// <summary>F5/F6 ask for the destination (on) or go straight to the other pane (off).</summary>
+    /// <summary>The bunny on each window's edge; shown or removed at once.</summary>
+    private void OnToggleBunny(object? sender, EventArgs e)
+    {
+        _settings.BunnyCompanion = !_settings.BunnyCompanion;
+        _settings.Save();
+        foreach (DualPaneExplorerForm form in _splitManager.Windows)
+        {
+            form.SetBunny(_settings.BunnyCompanion);
+        }
+    }
+
     private void OnToggleAskCopyMove(object? sender, EventArgs e)
     {
         _settings.AskBeforeCopyMove = !_settings.AskBeforeCopyMove;
@@ -441,6 +452,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             make($"Configure Hotkey ({_settings.FormatHotkey()})...", OnConfigureHotkey, false, false),
             rightPaneMenu,
             themeMenu,
+            make("Bunny Companion", OnToggleBunny, _settings.BunnyCompanion, false),
             make("Run at Windows Startup", OnToggleStartup, StartupManager.IsEnabled(), false)
         ];
     }

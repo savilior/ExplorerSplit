@@ -64,6 +64,9 @@ internal sealed class AppSettings
     /// <summary>System (follow Windows), Light or Dark.</summary>
     public ThemeMode Theme { get; set; } = ThemeMode.System;
 
+    /// <summary>A little bunny lives on each window's edge (optional, off by default).</summary>
+    public bool BunnyCompanion { get; set; }
+
     /// <summary>
     /// The navigation pane shows Explorer2's Favorites (with groups) instead of the Quick access
     /// pins. Read when a window opens, so a change applies to new windows.

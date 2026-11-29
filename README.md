@@ -233,6 +233,7 @@ Every window has the settings under **...** → **Preferences**.
 | **Hotkey** | Changes the split-mode hotkey (default **Ctrl+Shift+S**) |
 | **Default Right-Pane Path** | What the right pane opens: same folder as the left, Home, or a custom folder |
 | **Theme** | **Use Windows Setting** (default), **Light** or **Dark**. Applies at once: open windows reopen in place with the same tabs and folders |
+| **Bunny Companion** | Off by default. A little bunny lives on each window's top edge (along the bottom when the window is maximized): it hops about, grooms, sniffs and naps, and sometimes notices the mouse, standing up, running off or coming to look. Clicks pass through it |
 | **Run at Windows Startup** | Starts Explorer2 in the background when you sign in |
 
 Settings are stored in `%APPDATA%\Explorer2\settings.json`.
