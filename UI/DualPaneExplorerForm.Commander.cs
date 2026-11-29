@@ -15,7 +15,8 @@ internal sealed partial class DualPaneExplorerForm
 {
     private void ApplyCommanderMode()
     {
-        _functionKeyBar.Visible = _isSplitEnabled;
+        _functionKeyBar.SetSplitMode(_isSplitEnabled);
+        _functionKeyBar.Visible = true;
         LayoutFunctionKeyBar();
         _leftFilesPane.ShowActionStrip(_isSplitEnabled);
         _rightFilesPane.ShowActionStrip(_isSplitEnabled);
@@ -25,7 +26,8 @@ internal sealed partial class DualPaneExplorerForm
     private const int PaneActionStripHeight = 25;
 
     /// <summary>
-    /// The strip above a pane's file list in split mode: Up, Cut, Copy and Paste for that pane
+    /// The strip above a pane's file list in split mode: Up, Cut, Copy, Paste, Rename, Share and
+    /// Delete for that pane
     /// (a click also makes it the active pane), so the commands are close to the files they act on.
     /// </summary>
     private void AddPaneActionStrip(TabbedExplorerPane pane)
@@ -49,25 +51,35 @@ internal sealed partial class DualPaneExplorerForm
         };
         strip.Resize += (_, _) => strip.Invalidate();
 
-        void Add(string tooltip, Action<Graphics, Rectangle, Color> icon, Action<ExplorerTabInstance> run)
+        // refocus: put focus back on the file list afterwards (not for Rename, whose name box has it)
+        Control Add(string tooltip, Action<Graphics, Rectangle, Color> icon, Action<ExplorerTabInstance> run, bool refocus = true)
         {
             Control button = CreateVectorIconButton(tooltip, 28, PaneActionStripHeight - 3, icon, () =>
             {
                 SetSelectedPane(pane, moveTreeHighlight: false);
                 if (pane.ActiveTab is { } tab)
                 {
+                    if (refocus)
+                    {
+                        tab.FocusFileListView();
+                    }
+
                     run(tab);
-                    tab.FocusFileListView();
                 }
             });
             button.Margin = new Padding(0, 0, 2, 0);
             strip.Controls.Add(button);
+            return button;
         }
 
         Add("Up one folder (Alt+Up)", DrawUpIcon, tab => tab.NavigateRelative(ShellBrowserInterop.SBSP_PARENT));
         Add("Cut (Ctrl+X)", DrawCutScissorsIcon, tab => tab.CutSelection());
         Add("Copy (Ctrl+C)", DrawCopyPagesIcon, tab => tab.InvokeShellVerb("copy"));
         Add("Paste (Ctrl+V)", DrawPasteClipboardIcon, tab => tab.InvokeShellVerb("paste", onBackground: true));
+        Add("Rename (F2)", DrawRenameBoxIcon, tab => tab.RenameSelectedItem(), refocus: false);
+        Control? share = null;
+        share = Add("Share", DrawShareArrowIcon, _ => ShareOrCopyActiveSelection(share!), refocus: false);
+        Add("Delete (Del)", DrawTrashCanIcon, tab => tab.InvokeShellVerb("delete"));
         pane.SetActionStrip(strip);
     }
 
@@ -201,6 +213,14 @@ internal sealed partial class DualPaneExplorerForm
 
         // Function keys (split mode only) work wherever focus is in the window (except text fields).
         if (_isSplitEnabled && modifiers == Keys.None && keyCode is >= Keys.F3 and <= Keys.F8)
+        {
+            RunCommanderFunctionKey(keyCode, modifiers);
+            return true;
+        }
+
+        // Normal mode: F7 and F8 too (File Explorer gives them no meaning); F3 and F4 keep File
+        // Explorer's search and address bar, their buttons still run View and Edit.
+        if (!_isSplitEnabled && modifiers == Keys.None && keyCode is Keys.F7 or Keys.F8)
         {
             RunCommanderFunctionKey(keyCode, modifiers);
             return true;
@@ -497,6 +517,7 @@ internal sealed partial class DualPaneExplorerForm
         try
         {
             Directory.CreateDirectory(target);
+            tab.SelectItemByNameWhenReady(name);
         }
         catch (Exception ex)
         {

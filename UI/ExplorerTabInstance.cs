@@ -723,9 +723,10 @@ internal sealed class ExplorerTabInstance : ShellBrowserInterop.IExplorerBrowser
 
     /// <summary>
     /// After a navigation, selects (and puts the cursor on) the item named <paramref name="fileName"/>
-    /// once the new folder has enumerated. Used by "Open file location" from search results.
+    /// once the new folder has enumerated. Used by "Open file location" from search results, and
+    /// with <paramref name="edit"/> by New folder / New file to start renaming it, as File Explorer does.
     /// </summary>
-    public async void SelectItemByNameWhenReady(string fileName)
+    public async void SelectItemByNameWhenReady(string fileName, bool edit = false)
     {
         int[] delays = { 100, 150, 250, 400, 600, 900, 1200 };
         foreach (int delay in delays)
@@ -762,7 +763,13 @@ internal sealed class ExplorerTabInstance : ShellBrowserInterop.IExplorerBrowser
                         if (item.GetDisplayName(ShellBrowserInterop.SIGDN_FILESYSPATH, out string? path) == 0 &&
                             string.Equals(Path.GetFileName(path), fileName, StringComparison.OrdinalIgnoreCase))
                         {
-                            folderView2.SelectItem(i, SvsiSelect | SvsiDeselectOthers | SvsiFocused | SvsiEnsureVisible);
+                            if (edit)
+                            {
+                                FocusFileListView();
+                            }
+
+                            folderView2.SelectItem(i, SvsiSelect | SvsiDeselectOthers | SvsiFocused | SvsiEnsureVisible |
+                                                      (edit ? SvsiEdit : 0));
                             _cachedSelectedCount = -1;
                             done = true;
                         }
@@ -786,6 +793,7 @@ internal sealed class ExplorerTabInstance : ShellBrowserInterop.IExplorerBrowser
     private const uint SvsiDeselectOthers = 0x0004;
     private const uint SvsiEnsureVisible = 0x0008;
     private const uint SvsiFocused = 0x0010;
+    private const uint SvsiEdit = 0x0003;
 
     /// <summary>
     /// Total Commander Space / Insert: toggles the selection of the item under the cursor and
@@ -1630,6 +1638,7 @@ internal sealed class ExplorerTabInstance : ShellBrowserInterop.IExplorerBrowser
 
             Directory.CreateDirectory(candidate);
             RefreshView();
+            SelectItemByNameWhenReady(Path.GetFileName(candidate), edit: true);
             return true;
         }
         catch
@@ -1716,6 +1725,7 @@ internal sealed class ExplorerTabInstance : ShellBrowserInterop.IExplorerBrowser
             }
 
             RefreshView();
+            SelectItemByNameWhenReady(Path.GetFileName(candidate), edit: true);
             return true;
         }
         catch

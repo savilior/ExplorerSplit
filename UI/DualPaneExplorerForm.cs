@@ -544,7 +544,7 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         };
         _statusBarPanel.MouseDown += OnStatusBarMouseDown;
 
-        // Total Commander style F3..F8 buttons, centered inside the status bar in split mode
+        // Total Commander style F3..F8 buttons, centered inside the status bar (F5 / F6 in split mode only)
         _functionKeyBar = new FunctionKeyBar(_isDarkMode, _surfaceBg) { Visible = false };
         _statusBarPanel.Controls.Add(_functionKeyBar);
         _statusBarPanel.Resize += (_, _) => LayoutFunctionKeyBar();

@@ -18,7 +18,7 @@ Split mode and its keyboard control are inspired by the dual-pane file managers 
 - **Tabs** in the title bar, Windows 11 style; drag tabs between panes.
 - **Split mode** — two panes side by side, each with its own tabs (toggle with **Ctrl+Shift+S** or the **Split** button).
 - **Two-pane file manager marking in both modes**: Space/Insert to mark, Num * to invert, and the arrow keys move a visible cursor without dropping the marks.
-- **Two-pane file manager function keys in split mode**: F3 viewer, F4 edit, F5 copy, F6 move, F7 new folder, F8 delete, with a function-key bar in the status bar.
+- **Two-pane file manager function keys in split mode**: F3 viewer, F4 edit, F5 copy, F6 move, F7 new folder, F8 delete, with a function-key bar in the status bar (F3, F4, F7 and F8 also in normal mode).
 - **Favorites in the navigation pane** (instead of the Quick access pins): folders and files you pin, in groups (also groups inside groups). Rest the mouse on a group and its contents open to the side; click to open in the active pane, or click the small icon at the right of a folder to open it in a new tab. Drag to add and reorder. See [Favorites](#favorites).
 - **Recent folders**: the arrow at the right end of the address bar lists the folders you opened lately (newest first, kept between sessions, with **Clear history**).
 - **Taskbar right-click**: like File Explorer's pinned folders, right-clicking Explorer2 on the taskbar lists your Favorites (each top-level group under its own heading) and recent folders; each opens in a new window.
@@ -52,7 +52,7 @@ Split mode and its keyboard control are inspired by the dual-pane file managers 
 3. Run `Explorer2.exe`. An Explorer2 window opens and an icon appears in the notification area (system tray).
 
    The app isn't code-signed yet, so Windows SmartScreen may show *"Windows protected your PC"* the first time. Click **More info → Run anyway**.
-4. Optional — in an Explorer2 window, open **"..." → Preferences** and turn on **Run at Windows Startup** and/or **Replace Default File Explorer** (opens folders and **Win+E** in Explorer2; **Alt+Shift+E** still opens the native File Explorer).
+4. Optional — in an Explorer2 window, open **"..." → Preferences** and turn on **Run at Windows Startup** and/or **Replace Default File Explorer** (opens folders and **Win+E** in Explorer2; **Win+Shift+E** or **Alt+Shift+E** still opens the native File Explorer).
 
 ### Build from source
 
@@ -87,7 +87,7 @@ Split mode and its keyboard control are inspired by the dual-pane file managers 
 
 5. **Optional** — in an Explorer2 window, open **"..." → Preferences** and turn on:
    - **Run at Windows Startup** to keep Explorer2 ready in the background.
-   - **Replace Default File Explorer** to open folders and **Win+E** in Explorer2 (**Alt+Shift+E** still opens the native File Explorer).
+   - **Replace Default File Explorer** to open folders and **Win+E** in Explorer2 (**Win+Shift+E** or **Alt+Shift+E** still opens the native File Explorer).
 
 ### Updating
 
@@ -179,7 +179,7 @@ A favorite whose folder or file can't be found (moved, deleted, drive not connec
 
 Toggle with **Ctrl+Shift+S** (changeable in **...** → **Preferences**) or the **Split** button. **Tab** switches between the left and right pane; **Ctrl+Shift+E** goes to the navigation pane and **Tab** comes back to the active pane.
 
-Each pane has a small strip above its column headers with **Up**, **Cut**, **Copy** and **Paste** for that pane (a click also makes it the active pane), so you can copy in one pane and paste in the other without reaching for the command bar.
+Each pane has a small strip above its column headers with **Up**, **Cut**, **Copy**, **Paste**, **Rename**, **Share** and **Delete** for that pane (a click also makes it the active pane), so you can copy in one pane and paste in the other without reaching for the command bar.
 
 | Key | Action |
 |---|---|
@@ -195,7 +195,7 @@ Each pane has a small strip above its column headers with **Up**, **Cut**, **Cop
 | **F7** | New folder (asks for the name) |
 | **F8** | Delete to the Recycle Bin |
 
-The function keys are also buttons in the status bar. Copy and move use Windows' own progress, conflict and undo (**Ctrl+Z**) handling. When you enter a folder, the cursor starts on its first item.
+The function keys are also buttons in the status bar. In normal mode the bar keeps **F3 View**, **F4 Edit**, **F7 New Folder** and **F8 Delete**. The **F7** and **F8** keys work there too, while **F3** and **F4** keep File Explorer's own meaning (search, address bar). Copy and move use Windows' own progress, conflict and undo (**Ctrl+Z**) handling. When you enter a folder, the cursor starts on its first item.
 
 The marking keys (**Space**, **Insert**, **Num \*** and the cursor keys while items are marked) also work in normal mode. A plain click starts a new selection, so the next **Space** marks the clicked item.
 
@@ -223,7 +223,7 @@ Every window has the settings under **...** → **Preferences**.
 
 | Item | What it does |
 |---|---|
-| **Replace Default File Explorer** | Opens folders and **Win+E** in Explorer2. **Alt+Shift+E** opens the native File Explorer, which stays open |
+| **Replace Default File Explorer** | Opens folders and **Win+E** in Explorer2. **Win+Shift+E** or **Alt+Shift+E** opens the native File Explorer, which stays open |
 | **Start in Split Mode by Default** | New windows open with two panes |
 | **Always Use Details View & Group: None** | Forces Details view without grouping in every folder |
 | **Enable Title Bar Toggle Button** | Shows a split button on native File Explorer windows |

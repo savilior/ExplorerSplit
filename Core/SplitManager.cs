@@ -319,17 +319,21 @@ internal sealed class SplitManager : IDisposable
             {
                 static bool Down(int vk) => (NativeMethods.GetAsyncKeyState(vk) & 0x8000) != 0;
                 bool winPressed = Down(NativeMethods.VK_LWIN) || Down(NativeMethods.VK_RWIN);
+                bool shift = Down(NativeMethods.VK_SHIFT);
+                bool ctrl = Down(NativeMethods.VK_CONTROL);
+                bool alt = Down(NativeMethods.VK_MENU);
+
+                // Win+Shift+E (or Alt+Shift+E) opens the native File Explorer, which Replace
+                // Default leaves open
+                if (shift && !ctrl && (winPressed ^ alt))
+                {
+                    RunOnUi(OpenNativeExplorer);
+                    return new IntPtr(1);
+                }
 
                 if (winPressed)
                 {
                     RunOnUi(() => OpenNewWindow());
-                    return new IntPtr(1);
-                }
-
-                // Alt+Shift+E opens the native File Explorer, which Replace Default leaves open
-                if (Down(NativeMethods.VK_MENU) && Down(NativeMethods.VK_SHIFT) && !Down(NativeMethods.VK_CONTROL))
-                {
-                    RunOnUi(OpenNativeExplorer);
                     return new IntPtr(1);
                 }
             }

@@ -4,11 +4,11 @@ namespace Explorer2.UI;
 
 /// <summary>
 /// Total Commander style function key buttons (F3 View … F8 Delete), hosted centered inside the
-/// status bar in split mode. All buttons share one width: the widest caption plus padding.
+/// status bar (F5 / F6 only in split mode). All buttons share one width: the widest caption plus padding.
 /// </summary>
 internal sealed class FunctionKeyBar : Control
 {
-    private static readonly (Keys Key, string Label)[] Buttons =
+    private static readonly (Keys Key, string Label)[] AllButtons =
     {
         (Keys.F3, "View"),
         (Keys.F4, "Edit"),
@@ -17,6 +17,18 @@ internal sealed class FunctionKeyBar : Control
         (Keys.F7, "New Folder"),
         (Keys.F8, "Delete")
     };
+
+    // Normal (single pane) mode has no other pane, so F5 Copy and F6 Move are left out
+    private (Keys Key, string Label)[] Buttons = AllButtons;
+
+    /// <summary>Split mode shows all buttons; normal mode shows F3 View, F4 Edit, F7 New Folder and F8 Delete.</summary>
+    public void SetSplitMode(bool split)
+    {
+        Buttons = split ? AllButtons : AllButtons.Where(b => b.Key is not (Keys.F5 or Keys.F6)).ToArray();
+        _hoverIndex = -1;
+        _pressedIndex = -1;
+        Invalidate();
+    }
 
     private const int HorizontalPadding = 10;
     private const int KeyLabelGap = 4;
