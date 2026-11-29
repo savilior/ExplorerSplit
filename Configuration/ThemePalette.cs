@@ -103,6 +103,9 @@ internal sealed record ThemePalette
             control: (255, 253, 240), text: (84, 64, 8), accent: (206, 142, 0)),
         Make("Pastel Lavender", false, titleBar: (210, 198, 240), surface: (231, 224, 249), commandBar: (243, 239, 253),
             control: (252, 250, 255), text: (54, 40, 92), accent: (126, 92, 214)),
+        // Each band its own pastel: pink title bar, banana address row and status bar, mint command bar
+        Make("Pastel Mix", false, titleBar: (247, 194, 216), surface: (255, 240, 178), commandBar: (212, 240, 214),
+            control: (255, 253, 247), text: (88, 44, 74), accent: (236, 110, 128)),
         Make("Slick", true, titleBar: (10, 22, 27), surface: (20, 40, 47), commandBar: (15, 31, 37),
             control: (6, 15, 18), text: (214, 242, 240), accent: (0, 224, 190)),
         Make("80's", true, titleBar: (0, 0, 128), surface: (0, 0, 170), commandBar: (0, 0, 148),
