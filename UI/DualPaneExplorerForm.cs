@@ -59,7 +59,8 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
     private readonly Color _textColor;
     private readonly Color _mutedTextColor;
     private readonly Color _borderColor;
-    private readonly Color _accentColor = Color.FromArgb(0, 120, 212);
+    private readonly Color _accentColor;
+    private readonly ThemePalette _palette;
 
     // Unified top title-bar tab state
     private readonly List<TitleTabHitBox> _titleTabHits = new();
@@ -117,15 +118,17 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         _isSplitEnabled = startInSplit;
         _isDarkMode = AppTheme.IsDark;
 
-        _titleBarBg = _isDarkMode ? Color.FromArgb(26, 26, 30) : Color.FromArgb(224, 224, 231);
-        _titleTabHoverBg = _isDarkMode ? Color.FromArgb(34, 34, 40) : Color.FromArgb(234, 234, 240);
-        _surfaceBg = _isDarkMode ? Color.FromArgb(40, 40, 46) : Color.FromArgb(243, 243, 246);
-        _commandBarBg = _isDarkMode ? Color.FromArgb(32, 32, 36) : Color.FromArgb(248, 248, 251);
-        _controlBg = _isDarkMode ? Color.FromArgb(28, 28, 32) : Color.FromArgb(255, 255, 255);
-        _controlHoverBg = _isDarkMode ? Color.FromArgb(54, 54, 62) : Color.FromArgb(230, 230, 236);
-        _textColor = _isDarkMode ? Color.FromArgb(244, 244, 248) : Color.FromArgb(22, 22, 26);
-        _mutedTextColor = _isDarkMode ? Color.FromArgb(164, 164, 174) : Color.FromArgb(100, 100, 110);
-        _borderColor = _isDarkMode ? Color.FromArgb(58, 58, 66) : Color.FromArgb(212, 212, 218);
+        _palette = ThemePalette.For(_isDarkMode);
+        _titleBarBg = _palette.TitleBar;
+        _titleTabHoverBg = _palette.TabHover;
+        _surfaceBg = _palette.Surface;
+        _commandBarBg = _palette.CommandBar;
+        _controlBg = _palette.Control;
+        _controlHoverBg = _palette.ControlHover;
+        _textColor = _palette.Text;
+        _mutedTextColor = _palette.MutedText;
+        _borderColor = _palette.Border;
+        _accentColor = _palette.Accent;
 
         _windowIcon = IconFactory.CreateTrayIcon();
         _titleAppIcon = _windowIcon.ToBitmap();
@@ -1122,7 +1125,7 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
             {
                 Color tabFill = isWindowSelectedTab
                     ? _surfaceBg
-                    : (_isDarkMode ? Color.FromArgb(34, 34, 39) : Color.FromArgb(236, 236, 241));
+                    : _palette.InactiveTab;
 
                 using (GraphicsPath tabPath = CreateTopRoundedTabPath(tabRect, 8))
                 using (SolidBrush tabBrush = new(tabFill))
@@ -1178,7 +1181,7 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
             if (_hoveredTitleTabCloseIndex == hitIndex)
             {
                 using GraphicsPath closeBgPath = IconFactory.CreateRoundedRect(closeRect, 4);
-                using SolidBrush closeHoverBrush = new(_isDarkMode ? Color.FromArgb(65, 65, 72) : Color.FromArgb(208, 208, 216));
+                using SolidBrush closeHoverBrush = new(_palette.TabCloseHover);
                 g.FillPath(closeHoverBrush, closeBgPath);
             }
 
@@ -2484,8 +2487,8 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
     {
         if (isActive)
         {
-            Color activeFill = _isDarkMode ? Color.FromArgb(26, 62, 98) : Color.FromArgb(217, 236, 255);
-            Color activeBorder = _isDarkMode ? Color.FromArgb(72, 148, 224) : Color.FromArgb(120, 178, 232);
+            Color activeFill = _palette.ToggleOn;
+            Color activeBorder = _palette.ToggleOnBorder;
             using SolidBrush fillBrush = new(activeFill);
             using Pen borderPen = new(activeBorder, 1f);
             g.FillRectangle(fillBrush, bounds);
@@ -3361,7 +3364,7 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
             if (active || hovered)
             {
                 Color fill = active
-                    ? (_isDarkMode ? Color.FromArgb(26, 62, 98) : Color.FromArgb(224, 238, 252))
+                    ? (_palette.IsColorTheme ? _palette.ToggleOn : _isDarkMode ? Color.FromArgb(26, 62, 98) : Color.FromArgb(224, 238, 252))
                     : _controlHoverBg;
 
                 using GraphicsPath path = IconFactory.CreateRoundedRect(new Rectangle(1, 1, btn.Width - 2, btn.Height - 2), 4);

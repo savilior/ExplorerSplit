@@ -366,14 +366,32 @@ internal sealed class TrayApplicationContext : ApplicationContext
     /// </summary>
     internal void SetTheme(ThemeMode mode)
     {
-        if (_settings.Theme == mode)
+        if (_settings.Theme == mode && _settings.ColorTheme is null)
         {
             return;
         }
 
         _settings.Theme = mode;
+        _settings.ColorTheme = null;
         _settings.Save();
         AppTheme.Mode = mode;
+        AppTheme.ColorTheme = null;
+        AppTheme.ApplyToProcess();
+        SyncMenuState();
+        ReopenWindowsSoon();
+    }
+
+    /// <summary>A color theme (Preferences > Theme): Explorer2's own parts take its colors.</summary>
+    internal void SetColorTheme(string name)
+    {
+        if (_settings.ColorTheme == name)
+        {
+            return;
+        }
+
+        _settings.ColorTheme = name;
+        _settings.Save();
+        AppTheme.ColorTheme = name;
         AppTheme.ApplyToProcess();
         SyncMenuState();
         ReopenWindowsSoon();
@@ -423,12 +441,21 @@ internal sealed class TrayApplicationContext : ApplicationContext
             make(customText, OnSelectCustomRightPanePath, mode == RightPanePathMode.Custom, true)
         ]);
 
+        bool plain = ThemePalette.Find(_settings.ColorTheme) is null;
         ToolStripMenuItem themeMenu = make("Theme", null, false, false);
         themeMenu.DropDownItems.AddRange([
-            make("Use Windows Setting", (_, _) => SetTheme(ThemeMode.System), _settings.Theme == ThemeMode.System, true),
-            make("Light", (_, _) => SetTheme(ThemeMode.Light), _settings.Theme == ThemeMode.Light, true),
-            make("Dark", (_, _) => SetTheme(ThemeMode.Dark), _settings.Theme == ThemeMode.Dark, true)
+            make("Use Windows Setting", (_, _) => SetTheme(ThemeMode.System), plain && _settings.Theme == ThemeMode.System, true),
+            make("Light", (_, _) => SetTheme(ThemeMode.Light), plain && _settings.Theme == ThemeMode.Light, true),
+            make("Dark", (_, _) => SetTheme(ThemeMode.Dark), plain && _settings.Theme == ThemeMode.Dark, true),
+            new ToolStripSeparator()
         ]);
+
+        // Optional color themes (the file list and navigation tree stay Windows' light or dark)
+        foreach (ThemePalette palette in ThemePalette.ColorThemes)
+        {
+            string name = palette.Name;
+            themeMenu.DropDownItems.Add(make(name, (_, _) => SetColorTheme(name), _settings.ColorTheme == name, true));
+        }
 
         return [
             make("Replace Default File Explorer", OnToggleReplaceDefaultExplorer, _settings.ReplaceDefaultExplorer, false),

@@ -232,7 +232,7 @@ Every window has the settings under **...** → **Preferences**.
 | **Ask Before F5 Copy / F6 Move** | On (default): F5/F6 ask for the destination. Off (also set by **Don't ask again** in that dialog): they copy/move straight to the other pane. Windows still asks before overwriting, and Ctrl+Z undoes |
 | **Hotkey** | Changes the split-mode hotkey (default **Ctrl+Shift+S**) |
 | **Default Right-Pane Path** | What the right pane opens: same folder as the left, Home, or a custom folder |
-| **Theme** | **Use Windows Setting** (default), **Light** or **Dark**. Applies at once: open windows reopen in place with the same tabs and folders |
+| **Theme** | **Use Windows Setting** (default), **Light** or **Dark**. Applies at once: open windows reopen in place with the same tabs and folders. Optional color themes: **Pastel Pink**, **Pastel Pistachio**, **Pastel Banana**, **Pastel Lavender**, **Slick**, **80's**, **Green Screen** and **Sepia** color Explorer2's title bar, tabs, address and command bars, pane strips, status bar and menus; the file list and navigation tree stay Windows' light or dark |
 | **Run at Windows Startup** | Starts Explorer2 in the background when you sign in |
 
 Settings are stored in `%APPDATA%\Explorer2\settings.json`.

@@ -65,6 +65,12 @@ internal sealed class AppSettings
     public ThemeMode Theme { get; set; } = ThemeMode.System;
 
     /// <summary>
+    /// A color theme's name (Pastel Pink, 80's, ...; see <see cref="ThemePalette.ColorThemes"/>), or
+    /// null for File Explorer's Light / Dark look chosen by <see cref="Theme"/>.
+    /// </summary>
+    public string? ColorTheme { get; set; }
+
+    /// <summary>
     /// The navigation pane shows Explorer2's Favorites (with groups) instead of the Quick access
     /// pins. Read when a window opens, so a change applies to new windows.
     /// </summary>

@@ -11,19 +11,21 @@ internal sealed class Win11MenuRenderer : ToolStripProfessionalRenderer
     private readonly Color _textColor;
     private readonly Color _disabledTextColor;
     private readonly Color _separatorColor;
-    private readonly Color _accentColor = Color.FromArgb(0, 120, 212);
+    private readonly Color _accentColor;
 
     public Win11MenuRenderer(bool isDarkMode) : base(new Win11ColorTable(isDarkMode))
     {
         RoundedEdges = false;
 
-        _bgColor = isDarkMode ? Color.FromArgb(44, 44, 50) : Color.FromArgb(249, 249, 252);
-        _borderColor = isDarkMode ? Color.FromArgb(68, 68, 76) : Color.FromArgb(216, 216, 224);
-        _hoverColor = isDarkMode ? Color.FromArgb(62, 62, 70) : Color.FromArgb(232, 232, 239);
-        _textColor = isDarkMode ? Color.FromArgb(244, 244, 248) : Color.FromArgb(24, 24, 28);
-        _disabledTextColor = isDarkMode ? Color.FromArgb(130, 130, 140) : Color.FromArgb(145, 145, 155);
-        _separatorColor = isDarkMode ? Color.FromArgb(62, 62, 70) : Color.FromArgb(224, 224, 230);
-        _iconAccentColor = isDarkMode ? Color.FromArgb(96, 205, 255) : Color.FromArgb(0, 103, 192);
+        Configuration.ThemePalette palette = Configuration.ThemePalette.For(isDarkMode);
+        _bgColor = palette.MenuBack;
+        _borderColor = palette.MenuBorder;
+        _hoverColor = palette.MenuHover;
+        _textColor = palette.MenuText;
+        _disabledTextColor = palette.MenuDisabledText;
+        _separatorColor = palette.MenuSeparator;
+        _iconAccentColor = palette.MenuIconAccent;
+        _accentColor = palette.Accent;
     }
 
     private readonly Color _iconAccentColor;
@@ -79,7 +81,7 @@ internal sealed class Win11MenuRenderer : ToolStripProfessionalRenderer
                 subMenu.ShowImageMargin = false;
                 subMenu.ShowCheckMargin = true;
                 subMenu.Padding = new Padding(4, 6, 4, 6);
-                subMenu.BackColor = isDarkMode ? Color.FromArgb(44, 44, 50) : Color.FromArgb(249, 249, 252);
+                subMenu.BackColor = Configuration.ThemePalette.For(isDarkMode).MenuBack;
                 ApplyRoundedCorners(subMenu.Handle);
             }
         };
@@ -261,8 +263,9 @@ internal sealed class Win11MenuRenderer : ToolStripProfessionalRenderer
         public Win11ColorTable(bool isDarkMode)
         {
             UseSystemColors = false;
-            _bg = isDarkMode ? Color.FromArgb(44, 44, 50) : Color.FromArgb(249, 249, 252);
-            _border = isDarkMode ? Color.FromArgb(68, 68, 76) : Color.FromArgb(216, 216, 224);
+            Configuration.ThemePalette palette = Configuration.ThemePalette.For(isDarkMode);
+            _bg = palette.MenuBack;
+            _border = palette.MenuBorder;
         }
 
         public override Color ToolStripDropDownBackground => _bg;

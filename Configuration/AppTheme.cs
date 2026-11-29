@@ -23,11 +23,25 @@ internal static class AppTheme
     /// <summary>The tray menu's choice; set at startup from the settings and when it changes.</summary>
     public static ThemeMode Mode { get; set; } = ThemeMode.System;
 
+    private static string? _colorTheme;
+
+    /// <summary>
+    /// The chosen color theme's name (<see cref="ThemePalette.ColorThemes"/>), or null for Light /
+    /// Dark. EXPLORER2_THEME=dark|light turns it off.
+    /// </summary>
+    public static string? ColorTheme
+    {
+        get => EnvOverride is "dark" or "light" ? null : _colorTheme;
+        set => _colorTheme = value;
+    }
+
     private static ThemeMode EffectiveMode => EnvOverride switch
     {
         "dark" => ThemeMode.Dark,
         "light" => ThemeMode.Light,
-        _ => Mode
+        _ => ThemePalette.Find(ColorTheme) is { } palette
+            ? (palette.IsDark ? ThemeMode.Dark : ThemeMode.Light)
+            : Mode
     };
 
     /// <summary>True when Explorer2 should draw in dark mode.</summary>
