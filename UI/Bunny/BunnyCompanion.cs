@@ -68,6 +68,12 @@ internal sealed class BunnyCompanion : IDisposable
     private float _reactionCooldown;
     private Point _lastCursor = Cursor.Position;
     private float _sinceSleep;
+    private float _sleepDue = 50 + (float)new Random().NextDouble() * 30; // first nap 50-80 s in
+
+    /// <summary>What it does next on the address bar, drawn without repeats until all were done.</summary>
+    private enum Activity { Wander, Groom, Sniff, Periscope, VisitTab, Burrow, Rest }
+
+    private readonly List<Activity> _deck = new();
 
     private float _blinkIn = 3;
     private float _blink;
@@ -217,43 +223,64 @@ internal sealed class BunnyCompanion : IDisposable
         }
 
         (float minX, float maxX) = AddressRange(w);
-        double sleepChance = _sinceSleep < 45 ? 0 : Math.Min(0.3, 0.03 + (_sinceSleep - 45) / 500);
-        double roll = _random.NextDouble();
 
-        if (roll < sleepChance)
+        // A nap every few minutes, on a timer so it reliably happens
+        if (_sinceSleep >= _sleepDue)
         {
             _sinceSleep = 0;
-            Idle(BunnyPoseKind.Sleep, 15, 45);
+            _sleepDue = 120 + (float)_random.NextDouble() * 120;
+            Idle(BunnyPoseKind.Sit, 1, 2);
+            Idle(BunnyPoseKind.Sleep, 20, 40);
             Idle(BunnyPoseKind.Alert, 1.2f, 1.6f, eyesHalf: true); // stretch on waking
+            Idle(BunnyPoseKind.Groom, 2, 3);
+            return;
         }
-        else if (roll < sleepChance + 0.34)
+
+        switch (NextActivity())
         {
-            RunTo(minX + (float)_random.NextDouble() * (maxX - minX), AddressFeet(w), Place.Address);
-            Idle(BunnyPoseKind.Sit, 1, 3);
+            case Activity.Wander:
+                RunTo(minX + (float)_random.NextDouble() * (maxX - minX), AddressFeet(w), Place.Address);
+                Idle(BunnyPoseKind.Sit, 1, 3);
+                break;
+            case Activity.Groom:
+                Idle(BunnyPoseKind.Groom, 3, 5);
+                Idle(BunnyPoseKind.Sit, 1, 2);
+                break;
+            case Activity.Sniff:
+                Idle(BunnyPoseKind.Sniff, 2.5f, 4);
+                break;
+            case Activity.Periscope:
+                // Up on its hind legs, scanning one way then the other
+                Idle(BunnyPoseKind.Alert, 2, 3.5f);
+                Enqueue(new Step { Kind = "face", Face = !_facingRight });
+                Idle(BunnyPoseKind.Alert, 2, 3.5f);
+                Idle(BunnyPoseKind.Sit, 1, 2);
+                break;
+            case Activity.VisitTab when RoomAboveTabs(w):
+                VisitTab(w);
+                break;
+            case Activity.Burrow when !w.Search.IsEmpty:
+                BurrowTrip(w);
+                break;
+            default:
+                Idle(BunnyPoseKind.Sit, 2, 5);
+                break;
         }
-        else if (roll < sleepChance + 0.56)
+    }
+
+    private Activity NextActivity()
+    {
+        if (_deck.Count == 0)
         {
-            BunnyPoseKind kind = _random.Next(4) switch
-            {
-                0 => BunnyPoseKind.Groom,
-                1 => BunnyPoseKind.Sniff,
-                2 => BunnyPoseKind.Alert,
-                _ => BunnyPoseKind.Sit
-            };
-            Idle(kind, 1.5f, 4);
+            // Wandering comes up twice as often as the rest
+            _deck.AddRange(Enum.GetValues<Activity>());
+            _deck.Add(Activity.Wander);
         }
-        else if (roll < sleepChance + 0.68 && RoomAboveTabs(w))
-        {
-            VisitTab(w);
-        }
-        else if (roll < sleepChance + 0.8 && !w.Search.IsEmpty)
-        {
-            BurrowTrip(w);
-        }
-        else
-        {
-            Idle(BunnyPoseKind.Sit, 1.5f, 5);
-        }
+
+        int i = _random.Next(_deck.Count);
+        Activity next = _deck[i];
+        _deck.RemoveAt(i);
+        return next;
     }
 
     /// <summary>Hops up onto a tab top, looks around, hops back down to the address bar.</summary>
@@ -534,7 +561,7 @@ internal sealed class BunnyCompanion : IDisposable
             EyesClosed: _clock % 1.6f < 0.8f,
             EarTilt: _twitch),
         BunnyPoseKind.Sniff => new BunnyPose(BunnyPoseKind.Sniff, _facingRight,
-            NoseUp: (int)(_clock * 12) % 2 == 0,
+            NoseUp: (int)(_clock * 5) % 2 == 0, // slow enough that the two sniff pictures don't flicker
             HeadBob: (float)Math.Sin(_clock * 3) * 0.8f,
             EarTilt: _twitch,
             EyesClosed: _blink > 0),
