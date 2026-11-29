@@ -27,7 +27,8 @@ internal readonly record struct BunnyPose(
     float PawLift = 0f,     // 0..1, grooming paws
     float ZPhase = 0f,      // 0..1, sleeping "z" drifting up
     float Pitch = 0f,       // degrees the whole bunny tips forward (diving) or back (climbing out)
-    bool Shadow = true);
+    bool Shadow = true,
+    float HopPhase = 0f);   // 0..1 from take-off to landing (picks the hop picture)
 
 /// <summary>
 /// Draws the bunny in code (no image files) on a 64 x 64 canvas, feet at y = 62, facing right

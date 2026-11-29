@@ -451,7 +451,7 @@ internal sealed class BunnyCompanion : IDisposable
                 {
                     float p = local / airTime;
                     float arc = (float)Math.Sin(p * Math.PI);
-                    return (new BunnyPose(BunnyPoseKind.Hop, _facingRight, Lift: arc * (s.Bounding ? 7 : 9), Stretch: arc, EarTilt: -6), float.NaN, done);
+                    return (new BunnyPose(BunnyPoseKind.Hop, _facingRight, Lift: arc * (s.Bounding ? 7 : 9), Stretch: arc, EarTilt: -6, HopPhase: p), float.NaN, done);
                 }
 
                 return (SitPose(), float.NaN, done);
@@ -471,7 +471,7 @@ internal sealed class BunnyCompanion : IDisposable
                 }
 
                 float stretch = (float)Math.Sin(t * Math.PI);
-                return (new BunnyPose(BunnyPoseKind.Hop, _facingRight, Stretch: stretch, EarTilt: -8, Shadow: false), float.NaN, done);
+                return (new BunnyPose(BunnyPoseKind.Hop, _facingRight, Stretch: stretch, EarTilt: -8, Shadow: false, HopPhase: t), float.NaN, done);
             }
 
             case "dive":
@@ -484,7 +484,7 @@ internal sealed class BunnyCompanion : IDisposable
                     _place = Place.Hidden;
                 }
 
-                return (new BunnyPose(BunnyPoseKind.Hop, _facingRight, Stretch: 0.6f, Pitch: 20 + 45 * t, EarTilt: -12, Shadow: false), s.ClipY, done);
+                return (new BunnyPose(BunnyPoseKind.Hop, _facingRight, Stretch: 0.6f, Pitch: 20 + 45 * t, EarTilt: -12, Shadow: false, HopPhase: 0.55f), s.ClipY, done);
             }
 
             case "emerge":

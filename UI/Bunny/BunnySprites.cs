@@ -80,9 +80,13 @@ internal static class BunnySprites
         }
 
         List<Frame> frames = set.Numbered;
+        if (pose.Kind == BunnyPoseKind.Hop && set == own)
+        {
+            return frames[HopFrame(pose.HopPhase, frames.Count)];
+        }
+
         float t = pose.Kind switch
         {
-            BunnyPoseKind.Hop => pose.Stretch,
             BunnyPoseKind.Groom => pose.PawLift,
             BunnyPoseKind.Sleep => pose.ZPhase,
             BunnyPoseKind.Sniff => pose.NoseUp ? 1 : 0,
@@ -91,6 +95,20 @@ internal static class BunnySprites
 
         int index = Math.Clamp((int)MathF.Round(t * (frames.Count - 1)), 0, frames.Count - 1);
         return frames[index];
+    }
+
+    /// <summary>
+    /// The hop pictures play in order from take-off to landing. With the usual four (crouch, push
+    /// off, stretched, land) the stretched one holds through the top of the arc.
+    /// </summary>
+    private static int HopFrame(float phase, int count)
+    {
+        if (count == 4)
+        {
+            return phase < 0.15f ? 0 : phase < 0.35f ? 1 : phase < 0.75f ? 2 : 3;
+        }
+
+        return Math.Clamp((int)(phase * count), 0, count - 1);
     }
 
     private static PoseFrames? Find(BunnyPoseKind kind) =>
@@ -123,8 +141,7 @@ internal static class BunnySprites
             return null;
         }
 
-        // Trim every picture first: the scale comes from the sitting bunny's height
-        var raw = new List<(string Pose, string? Tag, Bitmap Trimmed)>();
+        var raw = new List<(string Pose, string? Tag, Bitmap Image, Rectangle Bounds)>();
         foreach (string file in Directory.EnumerateFiles(Folder, "*.png").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
         {
             Match m = NamePattern.Match(Path.GetFileNameWithoutExtension(file));
@@ -133,27 +150,45 @@ internal static class BunnySprites
                 continue;
             }
 
-            Bitmap? trimmed = LoadTrimmed(file);
-            if (trimmed is not null)
+            (Bitmap image, Rectangle bounds) = LoadKeyed(file);
+            if (bounds.IsEmpty)
             {
-                raw.Add((m.Groups["pose"].Value.ToLowerInvariant(), m.Groups["tag"].Success ? m.Groups["tag"].Value.ToLowerInvariant() : null, trimmed));
+                image.Dispose();
+                continue;
             }
+
+            raw.Add((m.Groups["pose"].Value.ToLowerInvariant(), m.Groups["tag"].Success ? m.Groups["tag"].Value.ToLowerInvariant() : null, image, bounds));
         }
 
-        var sitSource = raw.FirstOrDefault(r => r.Pose == "sit" && r.Tag is null or "1");
-        if (sitSource.Trimmed is null)
+        // The pictures of one pose (a blink, a nose twitch, a breath) share one crop, so the bunny
+        // doesn't shift between them when one has a whisker more; hop frames each get their own
+        var crops = raw.GroupBy(r => r.Pose).ToDictionary(
+            gr => gr.Key,
+            gr => gr.Select(r => r.Bounds).Aggregate(Rectangle.Union));
+        Rectangle CropOf((string Pose, string? Tag, Bitmap Image, Rectangle Bounds) r) =>
+            r.Pose == "hop" ? r.Bounds : crops[r.Pose];
+
+        // One scale for all, from the sitting bunny's height
+        if (!crops.TryGetValue("sit", out Rectangle sitCrop) || !raw.Any(r => r.Pose == "sit" && r.Tag is null or "1"))
         {
-            raw.ForEach(r => r.Trimmed.Dispose());
+            raw.ForEach(r => r.Image.Dispose());
             return null;
         }
 
-        float unitsPerPixel = SitHeight / sitSource.Trimmed.Height;
+        float unitsPerPixel = SitHeight / sitCrop.Height;
         var poses = new Dictionary<string, PoseFrames>();
-        foreach ((string pose, string? tag, Bitmap trimmed) in raw.OrderBy(r => r.Tag is null ? 0 : int.TryParse(r.Tag, out int n) ? n : 0))
+        foreach (var r in raw.OrderBy(r => r.Tag is null ? 0 : int.TryParse(r.Tag, out int n) ? n : 0))
         {
-            float w = trimmed.Width * unitsPerPixel, h = trimmed.Height * unitsPerPixel;
-            Frame frame = new(Resize(trimmed, w * Supersample, h * Supersample), w, h);
-            trimmed.Dispose();
+            (string pose, string? tag) = (r.Pose, r.Tag);
+            Rectangle crop = CropOf(r);
+            float w = crop.Width * unitsPerPixel, h = crop.Height * unitsPerPixel;
+            Frame frame;
+            using (Bitmap cropped = r.Image.Clone(crop, PixelFormat.Format32bppArgb))
+            {
+                frame = new(Resize(cropped, w * Supersample, h * Supersample), w, h);
+            }
+
+            r.Image.Dispose();
 
             if (!poses.TryGetValue(pose, out PoseFrames? set))
             {
@@ -187,11 +222,11 @@ internal static class BunnySprites
         return result;
     }
 
-    /// <summary>The picture cropped to its visible pixels, with a flat background keyed out first.</summary>
-    private static Bitmap? LoadTrimmed(string file)
+    /// <summary>The picture with a flat background keyed out, and the box around its visible pixels.</summary>
+    private static (Bitmap Image, Rectangle Bounds) LoadKeyed(string file)
     {
         using Bitmap loaded = new(file);
-        using Bitmap argb = loaded.Clone(new Rectangle(0, 0, loaded.Width, loaded.Height), PixelFormat.Format32bppArgb);
+        Bitmap argb = loaded.Clone(new Rectangle(0, 0, loaded.Width, loaded.Height), PixelFormat.Format32bppArgb);
         int width = argb.Width, height = argb.Height;
         int[] px = new int[width * height];
         BitmapData data = argb.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
@@ -224,7 +259,7 @@ internal static class BunnySprites
             }
         }
 
-        return maxX < 0 ? null : argb.Clone(Rectangle.FromLTRB(minX, minY, maxX + 1, maxY + 1), PixelFormat.Format32bppArgb);
+        return (argb, maxX < 0 ? Rectangle.Empty : Rectangle.FromLTRB(minX, minY, maxX + 1, maxY + 1));
     }
 
     private static bool HasTransparency(int[] px)
