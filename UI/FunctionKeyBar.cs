@@ -50,10 +50,21 @@ internal sealed class FunctionKeyBar : Control
     public FunctionKeyBar(bool isDarkMode, Color background)
     {
         _bg = background;
-        _hoverBg = isDarkMode ? Color.FromArgb(58, 58, 66) : Color.FromArgb(226, 226, 232);
-        _pressedBg = isDarkMode ? Color.FromArgb(70, 70, 80) : Color.FromArgb(214, 214, 222);
-        _textColor = isDarkMode ? Color.FromArgb(244, 244, 248) : Color.FromArgb(22, 22, 26);
-        _separatorColor = isDarkMode ? Color.FromArgb(58, 58, 66) : Color.FromArgb(212, 212, 218);
+        Configuration.ThemePalette palette = Configuration.ThemePalette.For(isDarkMode);
+        if (palette.IsColorTheme)
+        {
+            _hoverBg = Configuration.ThemePalette.Mix(background, palette.Text, 0.14);
+            _pressedBg = Configuration.ThemePalette.Mix(background, palette.Text, 0.22);
+            _textColor = palette.Text;
+            _separatorColor = palette.Border;
+        }
+        else
+        {
+            _hoverBg = isDarkMode ? Color.FromArgb(58, 58, 66) : Color.FromArgb(226, 226, 232);
+            _pressedBg = isDarkMode ? Color.FromArgb(70, 70, 80) : Color.FromArgb(214, 214, 222);
+            _textColor = isDarkMode ? Color.FromArgb(244, 244, 248) : Color.FromArgb(22, 22, 26);
+            _separatorColor = isDarkMode ? Color.FromArgb(58, 58, 66) : Color.FromArgb(212, 212, 218);
+        }
         _labelFont = new Font("Segoe UI", 9f, FontStyle.Regular);
         _keyFont = new Font("Segoe UI", 9f, FontStyle.Bold);
 
