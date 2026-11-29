@@ -381,6 +381,19 @@ internal sealed class TrayApplicationContext : ApplicationContext
         ReopenWindowsSoon();
     }
 
+    /// <summary>The pattern engraved into the title bar; shown at once in every open window.</summary>
+    internal void SetTitleOrnament(string name)
+    {
+        string? value = name == TitleOrnament.None ? null : name;
+        _settings.TitleOrnament = value;
+        _settings.Save();
+        AppTheme.TitleOrnament = value;
+        foreach (DualPaneExplorerForm form in _splitManager.Windows)
+        {
+            form.RepaintTitleBar();
+        }
+    }
+
     /// <summary>A color theme (Preferences > Theme): Explorer2's own parts take its colors.</summary>
     internal void SetColorTheme(string name)
     {
@@ -457,6 +470,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
             themeMenu.DropDownItems.Add(make(name, (_, _) => SetColorTheme(name), _settings.ColorTheme == name, true));
         }
 
+        string ornament = _settings.TitleOrnament ?? TitleOrnament.None;
+        ToolStripMenuItem ornamentMenu = make("Title Bar Ornament", null, false, false);
+        foreach (string name in TitleOrnament.Names)
+        {
+            ornamentMenu.DropDownItems.Add(make(name, (_, _) => SetTitleOrnament(name), ornament == name, true));
+        }
+
         return [
             make("Replace Default File Explorer", OnToggleReplaceDefaultExplorer, _settings.ReplaceDefaultExplorer, false),
             make("Start in Split Mode by Default", OnToggleDefaultSplitMode, _settings.DefaultStartInSplitMode, false),
@@ -468,6 +488,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             make($"Configure Hotkey ({_settings.FormatHotkey()})...", OnConfigureHotkey, false, false),
             rightPaneMenu,
             themeMenu,
+            ornamentMenu,
             make("Run at Windows Startup", OnToggleStartup, StartupManager.IsEnabled(), false)
         ];
     }

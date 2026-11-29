@@ -70,6 +70,9 @@ internal sealed class AppSettings
     /// </summary>
     public string? ColorTheme { get; set; }
 
+    /// <summary>Pattern engraved into the title bar (see <see cref="UI.TitleOrnament.Names"/>); null = none.</summary>
+    public string? TitleOrnament { get; set; }
+
     /// <summary>
     /// The navigation pane shows Explorer2's Favorites (with groups) instead of the Quick access
     /// pins. Read when a window opens, so a change applies to new windows.

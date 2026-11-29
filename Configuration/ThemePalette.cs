@@ -110,6 +110,8 @@ internal sealed record ThemePalette
             control: (6, 15, 18), text: (214, 242, 240), accent: (0, 224, 190)),
         Make("80's", true, titleBar: (0, 0, 128), surface: (0, 0, 170), commandBar: (0, 0, 148),
             control: (0, 0, 102), text: (255, 255, 85), accent: (85, 255, 255)),
+        Make("Space", true, titleBar: (7, 8, 26), surface: (20, 20, 52), commandBar: (13, 13, 38),
+            control: (4, 4, 16), text: (222, 226, 255), accent: (156, 124, 255)),
         Make("Green Screen", true, titleBar: (0, 0, 0), surface: (6, 22, 8), commandBar: (3, 13, 4),
             control: (0, 0, 0), text: (90, 255, 120), accent: (0, 210, 90)),
         Make("Sepia", false, titleBar: (220, 202, 170), surface: (237, 225, 203), commandBar: (246, 238, 222),

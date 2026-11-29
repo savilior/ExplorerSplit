@@ -1000,6 +1000,9 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         return Math.Clamp(x, GetLeftFilesPaneHorizontalStartX() + 140, maxStart);
     }
 
+    /// <summary>Redraws the title bar (after the title bar ornament changed).</summary>
+    internal void RepaintTitleBar() => _titleTabBar.Invalidate();
+
     private void OnTitleTabBarPaint(object? sender, PaintEventArgs e)
     {
         Graphics g = e.Graphics;
@@ -1007,6 +1010,11 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
 
         int barW = _titleTabBar.Width;
         int barH = _titleTabBar.Height;
+
+        // Optional pattern engraved behind the tabs (Preferences > Title Bar Ornament)
+        // (clear of the app icon on the left and the Minimize / Maximize / Close buttons on the right)
+        TitleOrnament.Draw(g, new Rectangle(40, 0, Math.Max(0, barW - 40 - 46 * 3), barH - 1),
+            AppTheme.TitleOrnament, _titleBarBg, _isDarkMode);
 
         // Bottom border separating title bar from the Navigation/Address row
         using (Pen bottomPen = new(_borderColor, 1))

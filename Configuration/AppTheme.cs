@@ -25,6 +25,9 @@ internal static class AppTheme
 
     private static string? _colorTheme;
 
+    /// <summary>The title bar ornament's name (<see cref="UI.TitleOrnament.Names"/>), or null.</summary>
+    public static string? TitleOrnament { get; set; }
+
     /// <summary>
     /// The chosen color theme's name (<see cref="ThemePalette.ColorThemes"/>), or null for Light /
     /// Dark. EXPLORER2_THEME=dark|light turns it off.

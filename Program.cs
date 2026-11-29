@@ -47,6 +47,7 @@ internal static class Program
         AppSettings startSettings = AppSettings.Load();
         AppTheme.Mode = startSettings.Theme;
         AppTheme.ColorTheme = startSettings.ColorTheme;
+        AppTheme.TitleOrnament = startSettings.TitleOrnament;
         AppTheme.ApplyToProcess();
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
