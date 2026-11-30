@@ -38,6 +38,9 @@ internal sealed record ThemePalette
     /// <summary>A color theme replaces File Explorer's look (not Light or Dark).</summary>
     public bool IsColorTheme => this != Light && this != Dark;
 
+    /// <summary>The six colors a theme is made from (the theme editor's swatches).</summary>
+    public ThemeKeys Keys => new(TitleBar, Surface, CommandBar, Control, Text, Accent);
+
     public static readonly ThemePalette Light = new()
     {
         Name = "Light",
@@ -92,8 +95,8 @@ internal sealed record ThemePalette
         MenuIconAccent = Color.FromArgb(96, 205, 255)
     };
 
-    /// <summary>The color themes, in menu order.</summary>
-    public static readonly IReadOnlyList<ThemePalette> ColorThemes =
+    /// <summary>The color themes that ship with Explorer2, in menu order, as shipped.</summary>
+    public static readonly IReadOnlyList<ThemePalette> BuiltInColorThemes =
     [
         Make("Pastel Pink", false, titleBar: (246, 196, 218), surface: (252, 226, 237), commandBar: (255, 239, 246),
             control: (255, 250, 252), text: (92, 38, 62), accent: (222, 86, 146)),
@@ -117,6 +120,115 @@ internal sealed record ThemePalette
         Make("Sepia", false, titleBar: (220, 202, 170), surface: (237, 225, 203), commandBar: (246, 238, 222),
             control: (252, 248, 240), text: (72, 50, 28), accent: (152, 94, 40))
     ];
+
+    private static List<string> _customCodes = new();
+    private static IReadOnlyList<ThemePalette> _colorThemes = BuiltInColorThemes;
+
+    /// <summary>
+    /// The color themes in menu order: the built-in ones (with the user's changes, if any), then
+    /// the user's own from the theme editor.
+    /// </summary>
+    public static IReadOnlyList<ThemePalette> ColorThemes => _colorThemes;
+
+    /// <summary>
+    /// The user's themes as theme codes (<see cref="ToCode"/>), stored in the settings. A code with
+    /// a built-in theme's name replaces that theme's colors.
+    /// </summary>
+    public static List<string> CustomThemeCodes => _customCodes.ToList();
+
+    public static void SetCustomThemes(IEnumerable<string>? codes)
+    {
+        var custom = new List<ThemePalette>();
+        _customCodes = new List<string>();
+        foreach (string code in codes ?? [])
+        {
+            if (TryParseCode(code, out ThemePalette? palette) && custom.All(c => c.Name != palette.Name))
+            {
+                custom.Add(palette);
+                _customCodes.Add(palette.ToCode());
+            }
+        }
+
+        _colorThemes = BuiltInColorThemes
+            .Select(b => custom.FirstOrDefault(c => c.Name == b.Name) ?? b)
+            .Concat(custom.Where(c => !IsBuiltInName(c.Name)))
+            .ToList();
+    }
+
+    public static bool IsBuiltInName(string name) => BuiltInColorThemes.Any(t => t.Name == name);
+
+    /// <summary>A built-in theme whose colors the user changed.</summary>
+    public static bool IsOverridden(string name) =>
+        IsBuiltInName(name) && Find(name) is { } current && current != BuiltInColorThemes.First(t => t.Name == name);
+
+    /// <summary>A theme from its six colors; the in-between shades are mixed from them.</summary>
+    public static ThemePalette FromKeys(string name, bool isDark, ThemeKeys k) =>
+        Make(name, isDark, Tuple(k.TitleBar), Tuple(k.Surface), Tuple(k.CommandBar), Tuple(k.Control), Tuple(k.Text), Tuple(k.Accent));
+
+    private static (int, int, int) Tuple(Color c) => (c.R, c.G, c.B);
+
+    // ---- theme codes: one line to copy, paste and store --------------------------------------
+
+    private const string CodePrefix = "Explorer2Theme:1;";
+
+    /// <summary>
+    /// The theme as one line of text, e.g.
+    /// <c>Explorer2Theme:1;My Theme;dark;0A161B,14282F,0F1F25,060F12,D6F2F0,00E0BE</c>
+    /// (title bar, address row, command bar, boxes, text, accent).
+    /// </summary>
+    public string ToCode()
+    {
+        ThemeKeys k = Keys;
+        string colors = string.Join(",", new[] { k.TitleBar, k.Surface, k.CommandBar, k.Control, k.Text, k.Accent }
+            .Select(c => $"{c.R:X2}{c.G:X2}{c.B:X2}"));
+        return $"{CodePrefix}{Name};{(IsDark ? "dark" : "light")};{colors}";
+    }
+
+    /// <summary>Reads a theme code, also from inside other text (a pasted chat message).</summary>
+    public static bool TryParseCode(string? text, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out ThemePalette? palette)
+    {
+        palette = null;
+        int start = text?.IndexOf(CodePrefix, StringComparison.OrdinalIgnoreCase) ?? -1;
+        if (start < 0)
+        {
+            return false;
+        }
+
+        string line = text![(start + CodePrefix.Length)..].Split('\r', '\n')[0].Trim();
+        string[] parts = line.Split(';');
+        if (parts.Length < 3 || !IsValidName(parts[0].Trim()))
+        {
+            return false;
+        }
+
+        bool? isDark = parts[1].Trim().ToLowerInvariant() switch { "dark" => true, "light" => false, _ => null };
+        string[] hex = parts[2].Split(',').Select(h => h.Trim().TrimStart('#')).ToArray();
+        if (isDark is null || hex.Length != 6)
+        {
+            return false;
+        }
+
+        var colors = new Color[6];
+        for (int i = 0; i < 6; i++)
+        {
+            if (hex[i].Length != 6 || !int.TryParse(hex[i], System.Globalization.NumberStyles.HexNumber, null, out int rgb))
+            {
+                return false;
+            }
+
+            colors[i] = Color.FromArgb((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
+        }
+
+        palette = FromKeys(parts[0].Trim(), isDark.Value,
+            new ThemeKeys(colors[0], colors[1], colors[2], colors[3], colors[4], colors[5]));
+        return true;
+    }
+
+    /// <summary>A name for a user's theme: not empty, one line, no ';', and not Light or Dark.</summary>
+    public static bool IsValidName(string name) =>
+        name.Length is > 0 and <= 40 && name.IndexOfAny([';', '\r', '\n']) < 0 &&
+        !name.Equals(Light.Name, StringComparison.OrdinalIgnoreCase) &&
+        !name.Equals(Dark.Name, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The palette for the current theme (Light or Dark when no color theme is chosen).</summary>
     public static ThemePalette Current =>
@@ -181,3 +293,9 @@ internal sealed record ThemePalette
         (int)Math.Round(a.G + (b.G - a.G) * amount),
         (int)Math.Round(a.B + (b.B - a.B) * amount));
 }
+
+/// <summary>
+/// The six colors a theme is made from: title bar and tabs, address row and status bar (and the
+/// selected tab), command bar, boxes (address and search), text, and accent.
+/// </summary>
+internal readonly record struct ThemeKeys(Color TitleBar, Color Surface, Color CommandBar, Color Control, Color Text, Color Accent);

@@ -406,9 +406,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
 
     /// <summary>A color theme (Preferences > Theme): Explorer2's own parts take its colors.</summary>
-    internal void SetColorTheme(string name)
+    internal void SetColorTheme(string name) => SetColorTheme(name, force: false);
+
+    private void SetColorTheme(string name, bool force)
     {
-        if (_settings.ColorTheme == name)
+        if (_settings.ColorTheme == name && !force)
         {
             return;
         }
@@ -419,6 +421,58 @@ internal sealed class TrayApplicationContext : ApplicationContext
         AppTheme.ApplyToProcess();
         SyncMenuState();
         ReopenWindowsSoon();
+    }
+
+    private ThemeEditorForm? _themeEditor;
+
+    /// <summary>Preferences > Theme > Customize...: one editor at a time, starting from the current theme.</summary>
+    private void OpenThemeEditor()
+    {
+        if (_themeEditor is { IsDisposed: false })
+        {
+            _themeEditor.Activate();
+            return;
+        }
+
+        // Not owned by a window: Apply reopens the windows, which would close an owned editor
+        _themeEditor = new ThemeEditorForm(ThemePalette.Current, SaveUserTheme, DeleteUserTheme);
+        _themeEditor.FormClosed += (_, _) => _themeEditor = null;
+        _themeEditor.Show();
+    }
+
+    /// <summary>Stores a theme from the editor (replacing one of that name) and switches to it.</summary>
+    private void SaveUserTheme(ThemePalette theme)
+    {
+        List<string> codes = ThemePalette.CustomThemeCodes;
+        codes.RemoveAll(code => ThemePalette.TryParseCode(code, out ThemePalette? old) && old.Name == theme.Name);
+        codes.Add(theme.ToCode());
+        _settings.CustomThemes = codes;
+        _settings.Save();
+        SetColorTheme(theme.Name, force: true);
+    }
+
+    /// <summary>
+    /// Deletes the user's theme of that name; for a built-in theme that resets its colors. If it was
+    /// in use, the windows show the reset colors, or Light / Dark after a delete.
+    /// </summary>
+    private void DeleteUserTheme(string name)
+    {
+        List<string> codes = ThemePalette.CustomThemeCodes;
+        codes.RemoveAll(code => ThemePalette.TryParseCode(code, out ThemePalette? old) && old.Name == name);
+        _settings.CustomThemes = codes;
+        if (_settings.ColorTheme == name)
+        {
+            if (ThemePalette.IsBuiltInName(name))
+            {
+                SetColorTheme(name, force: true);
+                return;
+            }
+
+            SetTheme(_settings.Theme); // back to Light / Dark as before the color theme
+            return;
+        }
+
+        _settings.Save();
     }
 
     /// <summary>
@@ -474,12 +528,23 @@ internal sealed class TrayApplicationContext : ApplicationContext
             new ToolStripSeparator()
         ]);
 
-        // Optional color themes (the file list and navigation tree stay Windows' light or dark)
+        // Optional color themes (the file list and navigation tree stay Windows' light or dark), the
+        // built-in ones first, then the user's own
+        bool userThemes = false;
         foreach (ThemePalette palette in ThemePalette.ColorThemes)
         {
             string name = palette.Name;
+            if (!userThemes && !ThemePalette.IsBuiltInName(name))
+            {
+                userThemes = true;
+                themeMenu.DropDownItems.Add(new ToolStripSeparator());
+            }
+
             themeMenu.DropDownItems.Add(make(name, (_, _) => SetColorTheme(name), _settings.ColorTheme == name, true));
         }
+
+        themeMenu.DropDownItems.Add(new ToolStripSeparator());
+        themeMenu.DropDownItems.Add(make("Customize...", (_, _) => OpenThemeEditor(), false, false));
 
         string ornament = _settings.TitleOrnament ?? TitleOrnament.None;
         ToolStripMenuItem ornamentMenu = make("Title Bar Ornament", null, false, false);

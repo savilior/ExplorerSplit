@@ -73,6 +73,18 @@ internal sealed class AppSettings
     /// </summary>
     public string? ColorTheme { get; set; }
 
+    /// <summary>
+    /// The user's themes from the theme editor, as theme codes (see <see cref="ThemePalette.ToCode"/>);
+    /// one with a built-in theme's name replaces that theme's colors. Kept in
+    /// <see cref="ThemePalette"/>, so every AppSettings object shares them and a save from an older
+    /// copy never loses one.
+    /// </summary>
+    public List<string>? CustomThemes
+    {
+        get => ThemePalette.CustomThemeCodes is { Count: > 0 } codes ? codes : null;
+        set => ThemePalette.SetCustomThemes(value);
+    }
+
     /// <summary>Pattern engraved into the title bar (see <see cref="UI.TitleOrnament.Names"/>); null = none.</summary>
     public string? TitleOrnament { get; set; }
 
