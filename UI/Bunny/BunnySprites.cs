@@ -16,8 +16,18 @@ namespace Explorer2.UI.Bunny;
 /// </summary>
 internal static class BunnySprites
 {
-    /// <summary>How tall the sitting bunny stands on the 64 x 64 canvas, ears included.</summary>
+    /// <summary>How tall the sitting bunny stands on the canvas, ears included (before sizes.txt).</summary>
     private const float SitHeight = 46f;
+
+    /// <summary>
+    /// Pictures drawn smaller than the sitting bunny, set to match it by eye: the hop frames, and
+    /// the stretched one (hop-3) most.
+    /// </summary>
+    private static readonly Dictionary<string, float> Sizes = new()
+    {
+        ["hop"] = 1.15f,
+        ["hop-3"] = 1.35f
+    };
 
     /// <summary>Pictures are kept at this many pixels per canvas unit (sharp up to 300% scaling).</summary>
     private const float Supersample = 3f;
@@ -46,8 +56,23 @@ internal static class BunnySprites
         }
     }
 
-    /// <summary>Draws the pose with its feet on the canvas ground (y = 50 in pose units), facing right.</summary>
-    public static void Draw(Graphics g, BunnyPose pose, float groundY)
+    /// <summary>
+    /// How high (canvas units) the middle of a hopping bunny rises per unit of the hop's
+    /// <see cref="BunnyPose.Lift"/> (9 at the top of a hop): the stretched picture is at the top
+    /// of the arc.
+    /// </summary>
+    private const float ArcPerLift = 3.6f;
+
+    /// <summary>The hop pictures are placed along the arc themselves (see <see cref="Draw"/>).</summary>
+    public static bool OwnsHopArc => Available && _poses!.TryGetValue("hop", out PoseFrames? hop) && hop.Numbered.Count > 0;
+
+    /// <summary>
+    /// Draws the pose centered on <paramref name="centerX"/> with its feet on
+    /// <paramref name="groundY"/>, facing right. Hop pictures are placed by the middle of the body
+    /// instead: it follows the hop's arc from the crouch on the ground, so the stretched picture
+    /// is at the top; feet never go below the ground.
+    /// </summary>
+    public static void Draw(Graphics g, BunnyPose pose, float groundY, float centerX)
     {
         Frame? frame = Pick(pose);
         if (frame is null)
@@ -55,10 +80,18 @@ internal static class BunnySprites
             return;
         }
 
-        // Frames wider than the canvas (a long hop) shrink to fit
+        // Frames wider than the canvas shrink to fit
         float fit = Math.Min(1f, BunnyArt.CanvasSize / frame.Width);
         float w = frame.Width * fit, h = frame.Height * fit;
-        RectangleF dest = new((BunnyArt.CanvasSize - w) / 2, groundY - h, w, h);
+        float bottom = groundY;
+        if (pose.Kind == BunnyPoseKind.Hop && OwnsHopArc)
+        {
+            float restMiddle = _poses!["hop"].Numbered[0].Height / 2;
+            float middle = Math.Max(h / 2, restMiddle + pose.Lift * ArcPerLift);
+            bottom = groundY - (middle - h / 2);
+        }
+
+        RectangleF dest = new(centerX - w / 2, bottom - h, w, h);
 
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
@@ -181,7 +214,12 @@ internal static class BunnySprites
         {
             (string pose, string? tag) = (r.Pose, r.Tag);
             Rectangle crop = CropOf(r);
-            float w = crop.Width * unitsPerPixel, h = crop.Height * unitsPerPixel;
+
+            // A picture's own size ("hop-3") beats its pose's ("hop")
+            float size = tag is not null && Sizes.TryGetValue($"{pose}-{tag}", out float own) ? own
+                : Sizes.TryGetValue(pose, out float forPose) ? forPose
+                : 1f;
+            float w = crop.Width * unitsPerPixel * size, h = crop.Height * unitsPerPixel * size;
             Frame frame;
             using (Bitmap cropped = r.Image.Clone(crop, PixelFormat.Format32bppArgb))
             {

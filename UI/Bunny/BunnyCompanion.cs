@@ -18,7 +18,7 @@ namespace Explorer2.UI.Bunny;
 /// </summary>
 internal sealed class BunnyCompanion : IDisposable
 {
-    /// <summary>The bunny's size relative to its 64 px drawing canvas.</summary>
+    /// <summary>The bunny's size relative to its 76 px drawing canvas.</summary>
     private const float SizeFactor = 0.8f;
     private const int TickMs = 40;
 

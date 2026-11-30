@@ -31,16 +31,21 @@ internal readonly record struct BunnyPose(
     float HopPhase = 0f);   // 0..1 from take-off to landing (picks the hop picture)
 
 /// <summary>
-/// Draws the bunny in code (no image files) on a 64 x 64 canvas, feet at y = 62, facing right
+/// Draws the bunny in code (no image files) on a 76 x 76 canvas, feet at y = 74, facing right
 /// unless the pose says otherwise: a soft storybook style, with shaped outlines in a warm brown of
 /// two weights, shading, big eyes with highlights, whiskers and a fluffy tail.
 /// </summary>
 internal static class BunnyArt
 {
-    public const int CanvasSize = 64;
+    public const int CanvasSize = 76;
 
     /// <summary>The ground line on the canvas.</summary>
-    public const float FeetY = 62f;
+    public const float FeetY = 74f;
+
+    // The poses are drawn on a 64-wide stage with the ground at y = 50, centered on the canvas; the
+    // room around it is for bigger pictures and the top of a hop
+    private const float StageX = (CanvasSize - 64) / 2f;
+    private const float StageY = FeetY - 50;
 
     private static readonly Color FurLight = Color.FromArgb(253, 250, 245);
     private static readonly Color FurMid = Color.FromArgb(236, 226, 214);
@@ -62,14 +67,19 @@ internal static class BunnyArt
             g.ScaleTransform(-1, 1);
         }
 
-        // The poses are drawn with the ground at y = 50; the canvas adds 12 px of sky for ears and z's
-        g.TranslateTransform(0, 12);
+        g.TranslateTransform(StageX, StageY);
         if (pose.Shadow)
         {
             DrawShadow(g, pose.Lift);
         }
 
-        g.TranslateTransform(0, -pose.Lift);
+        // Hop pictures follow the hop's arc themselves
+        bool pictureArc = pose.Kind == BunnyPoseKind.Hop && BunnySprites.OwnsHopArc;
+        if (!pictureArc)
+        {
+            g.TranslateTransform(0, -pose.Lift);
+        }
+
         if (pose.Pitch != 0)
         {
             g.TranslateTransform(32, 40);
@@ -80,7 +90,7 @@ internal static class BunnyArt
         if (BunnySprites.Available)
         {
             // Pictures from the Bunny folder take over from the drawn-in-code bunny
-            BunnySprites.Draw(g, pose, groundY: 50);
+            BunnySprites.Draw(g, pose, groundY: 50, centerX: 32);
             if (pose.Kind == BunnyPoseKind.Sleep)
             {
                 DrawZ(g, pose.ZPhase);
