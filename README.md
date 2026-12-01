@@ -52,7 +52,7 @@ Split mode and its keyboard control are inspired by the dual-pane file managers 
 3. Run `Explorer2.exe`. An Explorer2 window opens and an icon appears in the notification area (system tray).
 
    The app isn't code-signed yet, so Windows SmartScreen may show *"Windows protected your PC"* the first time. Click **More info → Run anyway**.
-4. Optional — in an Explorer2 window, open **"..." → Preferences** and turn on **Run at Windows Startup** and/or **Replace Default File Explorer** (opens folders and **Win+E** in Explorer2; **Win+Shift+E** or **Alt+Shift+E** still opens the native File Explorer).
+4. Optional — in an Explorer2 window, open **"..." → Preferences** and turn on **Run at Windows Startup** and/or **Replace Default File Explorer** (opens folders and **Win+E** in Explorer2; **Win+Shift+E** or **Alt+Shift+E** still opens the native File Explorer; Save As / Open dialogs in other apps stay Windows' own).
 
 ### Build from source
 
@@ -223,7 +223,7 @@ Every window has the settings under **...** → **Preferences**.
 
 | Item | What it does |
 |---|---|
-| **Replace Default File Explorer** | Opens folders and **Win+E** in Explorer2. **Win+Shift+E** or **Alt+Shift+E** opens the native File Explorer, which stays open |
+| **Replace Default File Explorer** | Opens folders and **Win+E** in Explorer2. **Win+Shift+E** or **Alt+Shift+E** opens the native File Explorer, which stays open. **Save As / Open** dialogs in other apps (Word, browsers, ...) stay Windows' own: they run inside those apps, not in File Explorer |
 | **Start in Split Mode by Default** | New windows open with two panes |
 | **Always Use Details View & Group: None** | Forces Details view without grouping in every folder |
 | **Enable Title Bar Toggle Button** | Shows a split button on native File Explorer windows |
