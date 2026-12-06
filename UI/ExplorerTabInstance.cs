@@ -2085,6 +2085,25 @@ internal sealed class ExplorerTabInstance : ShellBrowserInterop.IExplorerBrowser
         }
     }
 
+    /// <summary>
+    /// The user clicked or pressed a key in this tab's files since the folder opened, so the
+    /// selection is theirs (not the first item selected on opening, or the folder we came from).
+    /// </summary>
+    public bool SelectionIsUsers { get; private set; }
+
+    /// <summary>From now on the selection counts as the user's only after they click or press a key.</summary>
+    public void ForgetSelectionIsUsers() => SelectionIsUsers = false;
+
+    /// <summary>A click or key went to <paramref name="hwnd"/>: notes it when it is in this tab's files.</summary>
+    public void NoteInput(IntPtr hwnd)
+    {
+        if (!_disposed && HostPanel.IsHandleCreated &&
+            (hwnd == HostPanel.Handle || NativeMethods.IsChild(HostPanel.Handle, hwnd)))
+        {
+            SelectionIsUsers = true;
+        }
+    }
+
     public void FocusFileListView()
     {
         if (_browser is null || _disposed)
@@ -2421,6 +2440,7 @@ internal sealed class ExplorerTabInstance : ShellBrowserInterop.IExplorerBrowser
 
                         LastNavigationRestoresSelection = _nextNavigationRestoresSelection;
                         _nextNavigationRestoresSelection = false;
+                        SelectionIsUsers = false;
                         NavigationCompleted?.Invoke(this);
                         _ = DelayedSyncRectAsync();
                     }

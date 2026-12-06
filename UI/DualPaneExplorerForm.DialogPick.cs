@@ -29,6 +29,10 @@ internal sealed partial class DualPaneExplorerForm
     {
         HideDialogPickBar();
         _pickCancel = onCancel;
+
+        // A selection left from before the dialog came isn't a choice for it
+        _leftFilesPane.ActiveTab?.ForgetSelectionIsUsers();
+        _rightFilesPane.ActiveTab?.ForgetSelectionIsUsers();
         _pickMessageText = message;
 
         Color surface = _palette.Surface;
@@ -43,10 +47,14 @@ internal sealed partial class DualPaneExplorerForm
             Padding = new Padding(14, 7, 12, 7)
         };
 
+        // The bar's actions run once the click is over: ending picking takes the bar away, and the
+        // button's own mouse-up handling must not run on a disposed button
+        void Later(Action action) => BeginInvoke(action);
+
         Button okButton = MakePickButton("OK", accent, Color.White, 84);
-        okButton.Click += (_, _) => onOk();
+        okButton.Click += (_, _) => Later(onOk);
         Button cancelButton = MakePickButton("Cancel", _palette.Control, _palette.Text, 84);
-        cancelButton.Click += (_, _) => onCancel();
+        cancelButton.Click += (_, _) => Later(onCancel);
 
         FlowLayoutPanel buttons = new()
         {
@@ -70,13 +78,13 @@ internal sealed partial class DualPaneExplorerForm
             Font = _uiFont,
             Margin = new Padding(0, 8, 14, 0)
         };
-        exclude.LinkClicked += (_, _) => onExclude();
+        exclude.LinkClicked += (_, _) => Later(onExclude);
         buttons.Controls.Add(exclude);
 
         if (onGoToDialogFolder is not null)
         {
             Button dialogFolder = MakePickButton("Dialog's folder", _palette.Control, _palette.Text, 118);
-            dialogFolder.Click += (_, _) => onGoToDialogFolder();
+            dialogFolder.Click += (_, _) => Later(onGoToDialogFolder);
             _toolTip.SetToolTip(dialogFolder, "Go to the folder the dialog is showing");
             buttons.Controls.Add(dialogFolder);
         }
@@ -153,6 +161,12 @@ internal sealed partial class DualPaneExplorerForm
         SyncAllPaneViewRects();
         BeginInvoke(() =>
         {
+            // The window's tooltip would keep the "Dialog's folder" button after it is disposed
+            foreach (Control child in bar.Controls.OfType<FlowLayoutPanel>().SelectMany(p => p.Controls.Cast<Control>()))
+            {
+                _toolTip.SetToolTip(child, null);
+            }
+
             bar.Dispose();
             if (!IsDisposed)
             {
@@ -201,7 +215,12 @@ internal sealed partial class DualPaneExplorerForm
         }
 
         string folder = tab.FolderPath;
-        return (Directory.Exists(folder) ? folder : null, tab.GetSelectedItemPaths(), tab.GetSelectedItemCount());
+        string? folderOrNull = Directory.Exists(folder) ? folder : null;
+
+        // The first item selected on opening a folder (or the folder we came from) isn't a choice
+        return tab.SelectionIsUsers
+            ? (folderOrNull, tab.GetSelectedItemPaths(), tab.GetSelectedItemCount())
+            : (folderOrNull, [], 0);
     }
 
     /// <summary>The tab is one of this window's.</summary>
@@ -227,7 +246,7 @@ internal sealed partial class DualPaneExplorerForm
 
     private Button MakePickButton(string text, Color back, Color fore, int width)
     {
-        Button button = new()
+        Button button = new PickButton
         {
             Text = text,
             Width = width,
@@ -243,6 +262,14 @@ internal sealed partial class DualPaneExplorerForm
         button.FlatAppearance.BorderColor = Blend(back, _palette.Border, 0.6);
         button.FlatAppearance.MouseOverBackColor = Blend(back, fore, 0.12);
         return button;
+    }
+
+    /// <summary>
+    /// A bar button that doesn't take the keyboard: it stays where the user was choosing.
+    /// </summary>
+    private sealed class PickButton : Button
+    {
+        public PickButton() => SetStyle(ControlStyles.Selectable, false);
     }
 
     private static Color Blend(Color a, Color b, double amount) => Color.FromArgb(

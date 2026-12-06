@@ -226,6 +226,8 @@ When any app shows a Windows **Open**, **Save As** or **Select folder** dialog, 
 | **OK** in a Select-folder dialog | The folder you're in, or the selected folder |
 | **Cancel** or **Esc** | Nothing: back to the dialog as it was |
 
+"Selected" means an item you clicked or chose with the keys after opening the folder. The item Explorer2 highlights by itself when a folder opens (the first item, or the folder you came from after **Up** / **Back**) doesn't count, so **OK** right after opening a folder always gives that folder.
+
 Then the dialog comes back to the front. **Dialog's folder** in the bar opens the folder the dialog is showing. Closing the dialog yourself ends picking.
 
 - **Ctrl+E** in any Open/Save dialog brings Explorer2 for it on demand (also for apps on the list below, or with the automatic mode off).

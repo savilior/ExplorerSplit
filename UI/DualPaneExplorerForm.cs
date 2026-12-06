@@ -3737,6 +3737,10 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
             {
                 _lastFormInputTick = Environment.TickCount64;
             }
+
+            // Whether a selection is the user's own (picking for an Open / Save dialog)
+            _leftFilesPane.ActiveTab?.NoteInput(m.HWnd);
+            _rightFilesPane.ActiveTab?.NoteInput(m.HWnd);
         }
 
         if (m.Msg is NativeMethods.WM_LBUTTONDOWN or NativeMethods.WM_RBUTTONDOWN or NativeMethods.WM_MBUTTONDOWN)
