@@ -24,6 +24,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ToolStripMenuItem _unpairAllItem;
     private readonly ContextMenuStrip _menu;
 
+    private readonly DialogPicker? _dialogPicker;
+
     private IntPtr _lastExplorerHwnd;
     private bool _isHotkeyRegistered;
     private bool _disposed;
@@ -87,6 +89,16 @@ internal sealed class TrayApplicationContext : ApplicationContext
         SyncMenuState();
         RefreshOverlayAndHotkey();
         StartIpcServer();
+
+        // Other apps' Open / Save dialogs (not for a demo instance: the installed copy does it)
+        if (!AppPaths.IsDemo)
+        {
+            _dialogPicker = new DialogPicker(_settings, () => _splitManager.Windows, () =>
+            {
+                _splitManager.OpenNewWindow();
+                return _splitManager.Windows.LastOrDefault();
+            });
+        }
 
         string? initialFolder = startupFolder;
         if (string.IsNullOrWhiteSpace(initialFolder))
@@ -302,6 +314,18 @@ internal sealed class TrayApplicationContext : ApplicationContext
         {
             form.SetBunny(_settings.BunnyCompanion);
         }
+    }
+
+    private void OnToggleFileDialogs(object? sender, EventArgs e)
+    {
+        _settings.UseForFileDialogs = !_settings.UseForFileDialogs;
+        _settings.Save();
+    }
+
+    private void RemoveFileDialogExclusion(string exe)
+    {
+        _settings.FileDialogExcludedApps.RemoveAll(e => e.Equals(exe, StringComparison.OrdinalIgnoreCase));
+        _settings.Save();
     }
 
     private void OnToggleAskCopyMove(object? sender, EventArgs e)
@@ -553,8 +577,36 @@ internal sealed class TrayApplicationContext : ApplicationContext
             ornamentMenu.DropDownItems.Add(make(name, (_, _) => SetTitleOrnament(name), ornament == name, true));
         }
 
+        // Open / Save dialogs: the automatic mode, and the apps left to their normal dialog (a click
+        // takes one off the list)
+        ToolStripMenuItem dialogMenu = make("Open / Save Dialogs", null, false, false);
+        dialogMenu.DropDownItems.Add(make("Use Explorer2 for Open/Save Dialogs", OnToggleFileDialogs, _settings.UseForFileDialogs, false));
+        dialogMenu.DropDownItems.Add(new ToolStripSeparator());
+        if (_settings.FileDialogExcludedApps.Count == 0)
+        {
+            ToolStripMenuItem none = make("No apps use the normal dialog", null, false, false);
+            none.Enabled = false;
+            dialogMenu.DropDownItems.Add(none);
+        }
+        else
+        {
+            ToolStripMenuItem heading = make("Always the normal dialog for (click to remove):", null, false, false);
+            heading.Enabled = false;
+            dialogMenu.DropDownItems.Add(heading);
+            foreach (string exe in _settings.FileDialogExcludedApps.ToList())
+            {
+                dialogMenu.DropDownItems.Add(make(exe, (_, _) => RemoveFileDialogExclusion(exe), true, false));
+            }
+        }
+
+        ToolStripMenuItem hint = make("Ctrl+E in any Open/Save dialog brings Explorer2", null, false, false);
+        hint.Enabled = false;
+        dialogMenu.DropDownItems.Add(new ToolStripSeparator());
+        dialogMenu.DropDownItems.Add(hint);
+
         return [
             make("Replace Default File Explorer", OnToggleReplaceDefaultExplorer, _settings.ReplaceDefaultExplorer, false),
+            dialogMenu,
             make("Start in Split Mode by Default", OnToggleDefaultSplitMode, _settings.DefaultStartInSplitMode, false),
             make("Always Use Details View & Group: None", OnToggleGlobalDetailsAndNoGroup, AppSettings.GlobalDetailsAndNoGroupEnabled, false),
             make("Enable Title Bar Toggle Button", OnToggleTitleBarButton, _settings.ShowTitleBarButton, false),
@@ -616,6 +668,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 _isHotkeyRegistered = false;
             }
 
+            _dialogPicker?.Dispose();
             _splitManager.Dispose();
             _overlayButton.Dispose();
             _hotkeyWindow.Dispose();

@@ -1337,8 +1337,17 @@ internal sealed class ExplorerTabInstance : ShellBrowserInterop.IExplorerBrowser
         return paths.Count > 0 ? paths[0] : null;
     }
 
+    /// <summary>
+    /// While picking for another app's Open / Save dialog: a double-click / Enter on files goes to
+    /// the dialog instead of opening them (true = handled). Set by <see cref="DialogPicker"/>.
+    /// </summary>
+    internal static Func<ExplorerTabInstance, bool>? DialogPickInterceptor { get; set; }
+
     /// <summary>Default command (double-click / Enter) on the selection.</summary>
-    private bool HandleDefaultCommand() => BrowseSelectedFolderInPlace() || OpenSelectedFilesLikeExplorer();
+    private bool HandleDefaultCommand() =>
+        BrowseSelectedFolderInPlace() ||
+        (DialogPickInterceptor?.Invoke(this) ?? false) ||
+        OpenSelectedFilesLikeExplorer();
 
     /// <summary>
     /// A single selected folder (or a shortcut to one) is opened in this tab. Left to the view, the

@@ -153,6 +153,18 @@ internal sealed class AppSettings
     /// </summary>
     public bool TourOffered { get; set; } = true;
 
+    /// <summary>
+    /// Explorer2 comes to the front when an app shows a Windows Open / Save / Select-folder dialog;
+    /// OK in Explorer2 hands the folder or file to the dialog (see <see cref="UI.DialogPicker"/>).
+    /// </summary>
+    public bool UseForFileDialogs { get; set; } = true;
+
+    /// <summary>
+    /// Apps (exe names, e.g. "notepad.exe") whose dialogs stay normal: Explorer2 only comes for them
+    /// on Ctrl+E in the dialog.
+    /// </summary>
+    public List<string> FileDialogExcludedApps { get; set; } = [];
+
     internal static List<string>? StoredTopSectionOrder { get; private set; }
 
     internal static List<string>? StoredTopSectionHidden { get; private set; }

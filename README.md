@@ -29,6 +29,7 @@ Split mode and its keyboard control are inspired by the dual-pane file managers 
 - **Native Share sheet**, Sort / Group by / View menus, breadcrumb address bar.
 - **See more (…) menu like File Explorer's** — Undo / Redo, Pin to Quick access, Compress to ZIP file, Add to favorites, Copy path, selection commands, Properties and Options; on **This PC** also Map / Disconnect network drive, Add a network location and Connect to a media server. Explorer2 adds Open in Terminal and, in split mode, Sync other pane to this folder.
 - **Native search in the active pane** — the same query engine as File Explorer (names, properties, `kind:`, `date:`, `size:` ...), updated as you type, with the **Search options** menu (Current folder / All subfolders, Date modified, Kind, Size, Other properties, Advanced options) and **Close search**. Advanced options are File Explorer's own settings; File contents applies at once, System files and Zipped folders after Explorer2 restarts.
+- **Open/Save dialogs from Explorer2** — when an app shows a Windows Open, Save or Select-folder dialog, your Explorer2 window comes forward, still in its folder; pick there and **OK** hands the folder (or the file to open) to the dialog. See [Open and Save dialogs](#open-and-save-dialogs).
 - **Optional default-Explorer replacement** — open folders and **Win+E** in Explorer2.
 - **Follows File Explorer's Folder Options** — new windows and tabs open to the *Open File Explorer to* location (Home, This PC or Downloads); hidden files, extensions, check boxes and the other view options come from the native views.
 - **Explorer2 button on File Explorer's title bar** — click the Explorer2 icon on a native File Explorer window to open that folder in Explorer2's split view.
@@ -213,6 +214,27 @@ The marking keys (**Space**, **Insert**, **Num \*** and the cursor keys while it
 
 The automatic view uses the Windows previewer for PDF and Office files, shows images and text directly, and switches to hex for binary files. If you click inside a PDF/Office preview, the previewer takes the keyboard; click the viewer's status line to use the viewer keys again.
 
+### Open and Save dialogs
+
+When any app shows a Windows **Open**, **Save As** or **Select folder** dialog, the Explorer2 window you used last comes forward with a bar under its title bar, for example *Choose a folder to save to — Notepad*, with **OK** and **Cancel**. It stays in its folder, so if you were already in the right place you just press **OK**.
+
+| In Explorer2 | What the dialog gets |
+|---|---|
+| **OK** in a Save dialog | The folder you're in (or the selected folder); the file name you typed stays. With a file selected, its folder and its name, as a click on it in the dialog does |
+| **OK** in an Open dialog, nothing selected | The folder you're in (or the selected folder), so you pick the file in the dialog |
+| **OK** or **double-click** / **Enter** on a file, Open dialog | The file itself: the app opens it |
+| **OK** in a Select-folder dialog | The folder you're in, or the selected folder |
+| **Cancel** or **Esc** | Nothing: back to the dialog as it was |
+
+Then the dialog comes back to the front. **Dialog's folder** in the bar opens the folder the dialog is showing. Closing the dialog yourself ends picking.
+
+- **Ctrl+E** in any Open/Save dialog brings Explorer2 for it on demand (also for apps on the list below, or with the automatic mode off).
+- **Always use the normal dialog for *App*** in the bar puts that app on a list; its dialogs then stay as they are (Ctrl+E still works). **...** → **Preferences** → **Open / Save Dialogs** has the on/off switch and the list (click an app to take it off).
+- If Windows keeps the keyboard in the app that opened the dialog (it can, right after you typed in that app), Explorer2 is still shown on top: click in it once to start.
+- Apps running as administrator are left alone: Windows doesn't let a normal app control their windows.
+
+Explorer2 only watches which window is in front and then types the path into the dialog's file-name box and presses its button, as you would. Nothing is injected into other apps.
+
 ### Preview pane
 
 Click **Preview** in the command bar. It uses the same preview handlers as File Explorer. Office does not preview files downloaded from the internet until they are unblocked (file **Properties → Unblock**).
@@ -224,6 +246,7 @@ Every window has the settings under **...** → **Preferences**.
 | Item | What it does |
 |---|---|
 | **Replace Default File Explorer** | Opens folders and **Win+E** in Explorer2. **Win+Shift+E** or **Alt+Shift+E** opens the native File Explorer, which stays open |
+| **Open / Save Dialogs** | **Use Explorer2 for Open/Save Dialogs** (on by default): Explorer2 comes forward for other apps' file dialogs. Below it, the apps that always keep the normal dialog (click one to remove it). See [Open and Save dialogs](#open-and-save-dialogs) |
 | **Start in Split Mode by Default** | New windows open with two panes |
 | **Always Use Details View & Group: None** | Forces Details view without grouping in every folder |
 | **Enable Title Bar Toggle Button** | Shows a split button on native File Explorer windows |

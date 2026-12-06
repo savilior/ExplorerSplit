@@ -89,6 +89,12 @@ internal static class Program
                 startupFolder,
                 startupFolder,
                 startInSplit: settings.DefaultStartInSplitMode);
+
+            // The Open / Save dialog picker belongs to the tray; EXPLORER2_DIALOG_PICKER=1 turns it
+            // on in a standalone test window (always automatic there, whatever the setting says)
+            using DialogPicker? picker = Environment.GetEnvironmentVariable("EXPLORER2_DIALOG_PICKER") == "1"
+                ? new DialogPicker(settings, () => [standaloneForm], () => null, forceAutomatic: true)
+                : null;
             Application.Run(standaloneForm);
         }
     }

@@ -3909,6 +3909,12 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
                     return true;
                 }
 
+                // Esc while picking for an Open / Save dialog (nothing selected): back to the dialog
+                if (modifiers == Keys.None && keyCode == Keys.Escape && CancelDialogPickFromKey())
+                {
+                    return true;
+                }
+
                 if (_selectedPane.ActiveTab is not null &&
                     NativeMethods.IsChild(_selectedPane.Handle, m.HWnd))
                 {
