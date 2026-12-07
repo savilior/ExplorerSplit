@@ -225,7 +225,7 @@ internal sealed class FileDialogTarget
 
             if (IsAlive)
             {
-                SetText(NameEdit, nameAfter ?? string.Empty);
+                SetNameText(nameAfter ?? string.Empty);
                 Native.SendMessageTimeout(NameEdit, Native.EM_SETSEL, IntPtr.Zero, (IntPtr)(-1), Native.SMTO_ABORTIFHUNG, 1000, out _);
             }
 
@@ -242,7 +242,7 @@ internal sealed class FileDialogTarget
     /// </summary>
     private async Task<bool> TypeAndPressOkAsync(string text)
     {
-        if (!IsAlive || !SetText(NameEdit, text))
+        if (!IsAlive || !SetNameText(text))
         {
             return false;
         }
@@ -364,6 +364,29 @@ internal sealed class FileDialogTarget
             : sb.ToString();
     }
 
+    /// <summary>
+    /// Puts the text in the file-name box as typing would: the dialog is also told the text
+    /// changed. Without that, a "Save as" on an existing file (Notepad's) keeps that file and
+    /// ignores what the box says.
+    /// </summary>
+    private bool SetNameText(string text)
+    {
+        if (!SetText(NameEdit, text))
+        {
+            return false;
+        }
+
+        // The box's combo box hears "changed" (EN_CHANGE) from it, and tells the dialog (CBN_EDITCHANGE)
+        IntPtr combo = Native.GetParent(NameEdit);
+        if (GetClass(combo) == "ComboBox")
+        {
+            IntPtr wParam = (IntPtr)((Native.EN_CHANGE << 16) | (Native.GetDlgCtrlID(NameEdit) & 0xFFFF));
+            Native.SendMessageTimeout(combo, Native.WM_COMMAND, wParam, NameEdit, Native.SMTO_ABORTIFHUNG, 1000, out _);
+        }
+
+        return true;
+    }
+
     private static bool SetText(IntPtr hwnd, string text) =>
         Native.SendMessageTimeoutString(hwnd, Native.WM_SETTEXT, IntPtr.Zero, text, Native.SMTO_ABORTIFHUNG, 1000, out _) != IntPtr.Zero;
 
@@ -374,6 +397,7 @@ internal sealed class FileDialogTarget
         public const int WM_GETTEXTLENGTH = 0x000E;
         public const int WM_COMMAND = 0x0111;
         public const int EM_SETSEL = 0x00B1;
+        public const int EN_CHANGE = 0x0300;
         public const uint SMTO_ABORTIFHUNG = 0x0002;
         public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
         public const uint TOKEN_QUERY = 0x0008;
