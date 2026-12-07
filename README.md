@@ -53,7 +53,7 @@ Split mode and its keyboard control are inspired by the dual-pane file managers 
 3. Run `Explorer2.exe`. An Explorer2 window opens and an icon appears in the notification area (system tray).
 
    The app isn't code-signed yet, so Windows SmartScreen may show *"Windows protected your PC"* the first time. Click **More info → Run anyway**.
-4. Optional — in an Explorer2 window, open **"..." → Preferences** and turn on **Run at Windows Startup** and/or **Replace Default File Explorer** (opens folders and **Win+E** in Explorer2; **Win+Shift+E** or **Alt+Shift+E** still opens the native File Explorer).
+4. Optional — in an Explorer2 window, open **"..." → Preferences** and turn on **Run at Windows Startup** and/or **Replace Default File Explorer** (opens folders and **Win+E** in Explorer2; **Win+Shift+E** or **Alt+Shift+E** still opens the native File Explorer). Save As / Open dialogs in other apps bring up Explorer2 separately, see [Open and Save dialogs](#open-and-save-dialogs).
 
 ### Build from source
 
@@ -248,7 +248,7 @@ Every window has the settings under **...** → **Preferences**.
 
 | Item | What it does |
 |---|---|
-| **Replace Default File Explorer** | Opens folders and **Win+E** in Explorer2. **Win+Shift+E** or **Alt+Shift+E** opens the native File Explorer, which stays open |
+| **Replace Default File Explorer** | Opens folders and **Win+E** in Explorer2. **Win+Shift+E** or **Alt+Shift+E** opens the native File Explorer, which stays open. It doesn't change **Save As / Open** dialogs in other apps (Word, browsers, ...): they run inside those apps. **Open / Save Dialogs** below controls whether Explorer2 comes forward for them |
 | **Open / Save Dialogs** | **Use Explorer2 for Open/Save Dialogs** (on by default): Explorer2 comes forward for other apps' file dialogs. Below it, the apps that always keep the normal dialog (click one to remove it). See [Open and Save dialogs](#open-and-save-dialogs) |
 | **Start in Split Mode by Default** | New windows open with two panes |
 | **Always Use Details View & Group: None** | Forces Details view without grouping in every folder |
