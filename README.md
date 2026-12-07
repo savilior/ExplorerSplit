@@ -234,6 +234,7 @@ Then the dialog comes back to the front. **Dialog's folder** in the bar opens th
 - **Always use the normal dialog for *App*** in the bar puts that app on a list; its dialogs then stay as they are (Ctrl+E still works). **...** → **Preferences** → **Open / Save Dialogs** has the on/off switch and the list (click an app to take it off).
 - If Windows keeps the keyboard in the app that opened the dialog (it can, right after you typed in that app), Explorer2 is still shown on top: click in it once to start.
 - Apps running as administrator are left alone: Windows doesn't let a normal app control their windows.
+- Microsoft Office (Word, Excel, PowerPoint) first shows its own **Open** / **Save As** page with recent places. That page isn't a Windows dialog, so Explorer2 doesn't come forward until you click **Browse**. To skip the page: **F12** (Save As) or **Ctrl+F12** (Open) go straight to the Windows dialog, or in the app tick **File** → **Options** → **Save** → **Don't show the Backstage when opening or saving files with keyboard shortcuts** so Ctrl+O / Ctrl+S do too.
 
 Explorer2 only watches which window is in front and then types the path into the dialog's file-name box and presses its button, as you would. Nothing is injected into other apps.
 
