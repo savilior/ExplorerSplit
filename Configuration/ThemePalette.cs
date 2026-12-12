@@ -35,6 +35,9 @@ internal sealed record ThemePalette
     public required Color MenuSeparator { get; init; }
     public required Color MenuIconAccent { get; init; }
 
+    /// <summary>The pattern drawn into the title bar (<see cref="UI.TitleOrnament.Names"/>), or null.</summary>
+    public string? Ornament { get; init; }
+
     /// <summary>A color theme replaces File Explorer's look (not Light or Dark).</summary>
     public bool IsColorTheme => this != Light && this != Dark;
 
@@ -99,9 +102,9 @@ internal sealed record ThemePalette
     public static readonly IReadOnlyList<ThemePalette> BuiltInColorThemes =
     [
         Make("Pastel Pink", false, titleBar: (246, 196, 218), surface: (252, 226, 237), commandBar: (255, 239, 246),
-            control: (255, 250, 252), text: (92, 38, 62), accent: (222, 86, 146)),
+            control: (255, 250, 252), text: (92, 38, 62), accent: (222, 86, 146), ornament: "Floral"),
         Make("Pastel Pistachio", false, titleBar: (192, 222, 170), surface: (222, 239, 209), commandBar: (236, 247, 228),
-            control: (250, 254, 246), text: (38, 66, 30), accent: (92, 150, 54)),
+            control: (250, 254, 246), text: (38, 66, 30), accent: (92, 150, 54), ornament: "Leaves"),
         Make("Pastel Banana", false, titleBar: (249, 224, 120), surface: (255, 241, 182), commandBar: (255, 249, 216),
             control: (255, 253, 240), text: (84, 64, 8), accent: (206, 142, 0)),
         Make("Pastel Lavender", false, titleBar: (210, 198, 240), surface: (231, 224, 249), commandBar: (243, 239, 253),
@@ -114,11 +117,11 @@ internal sealed record ThemePalette
         Make("80's", true, titleBar: (0, 0, 128), surface: (0, 0, 170), commandBar: (0, 0, 148),
             control: (0, 0, 102), text: (255, 255, 85), accent: (85, 255, 255)),
         Make("Space", true, titleBar: (7, 8, 26), surface: (20, 20, 52), commandBar: (13, 13, 38),
-            control: (4, 4, 16), text: (222, 226, 255), accent: (156, 124, 255)),
+            control: (4, 4, 16), text: (222, 226, 255), accent: (156, 124, 255), ornament: "Stars"),
         Make("Green Screen", true, titleBar: (0, 0, 0), surface: (6, 22, 8), commandBar: (3, 13, 4),
             control: (0, 0, 0), text: (90, 255, 120), accent: (0, 210, 90)),
         Make("Sepia", false, titleBar: (220, 202, 170), surface: (237, 225, 203), commandBar: (246, 238, 222),
-            control: (252, 248, 240), text: (72, 50, 28), accent: (152, 94, 40))
+            control: (252, 248, 240), text: (72, 50, 28), accent: (152, 94, 40), ornament: "Greek Key")
     ];
 
     private static List<string> _customCodes = new();
@@ -161,9 +164,9 @@ internal sealed record ThemePalette
     public static bool IsOverridden(string name) =>
         IsBuiltInName(name) && Find(name) is { } current && current != BuiltInColorThemes.First(t => t.Name == name);
 
-    /// <summary>A theme from its six colors; the in-between shades are mixed from them.</summary>
-    public static ThemePalette FromKeys(string name, bool isDark, ThemeKeys k) =>
-        Make(name, isDark, Tuple(k.TitleBar), Tuple(k.Surface), Tuple(k.CommandBar), Tuple(k.Control), Tuple(k.Text), Tuple(k.Accent));
+    /// <summary>A theme from its six colors and title bar ornament; the in-between shades are mixed from them.</summary>
+    public static ThemePalette FromKeys(string name, bool isDark, ThemeKeys k, string? ornament = null) =>
+        Make(name, isDark, Tuple(k.TitleBar), Tuple(k.Surface), Tuple(k.CommandBar), Tuple(k.Control), Tuple(k.Text), Tuple(k.Accent), ornament);
 
     private static (int, int, int) Tuple(Color c) => (c.R, c.G, c.B);
 
@@ -173,15 +176,16 @@ internal sealed record ThemePalette
 
     /// <summary>
     /// The theme as one line of text, e.g.
-    /// <c>Explorer2Theme:1;My Theme;dark;0A161B,14282F,0F1F25,060F12,D6F2F0,00E0BE</c>
-    /// (title bar, address row, command bar, boxes, text, accent).
+    /// <c>Explorer2Theme:1;My Theme;dark;0A161B,14282F,0F1F25,060F12,D6F2F0,00E0BE;Stars</c>
+    /// (title bar, address row, command bar, boxes, text, accent; then the ornament, if any).
     /// </summary>
     public string ToCode()
     {
         ThemeKeys k = Keys;
         string colors = string.Join(",", new[] { k.TitleBar, k.Surface, k.CommandBar, k.Control, k.Text, k.Accent }
             .Select(c => $"{c.R:X2}{c.G:X2}{c.B:X2}"));
-        return $"{CodePrefix}{Name};{(IsDark ? "dark" : "light")};{colors}";
+        string ornament = Ornament is null ? "" : $";{Ornament}";
+        return $"{CodePrefix}{Name};{(IsDark ? "dark" : "light")};{colors}{ornament}";
     }
 
     /// <summary>Reads a theme code, also from inside other text (a pasted chat message).</summary>
@@ -219,8 +223,10 @@ internal sealed record ThemePalette
             colors[i] = Color.FromArgb((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
         }
 
+        // The ornament is optional (codes from before it existed have none); an unknown one is dropped
+        string? ornament = parts.Length > 3 ? UI.TitleOrnament.Normalize(parts[3].Trim()) : null;
         palette = FromKeys(parts[0].Trim(), isDark.Value,
-            new ThemeKeys(colors[0], colors[1], colors[2], colors[3], colors[4], colors[5]));
+            new ThemeKeys(colors[0], colors[1], colors[2], colors[3], colors[4], colors[5]), ornament);
         return true;
     }
 
@@ -253,7 +259,8 @@ internal sealed record ThemePalette
         (int R, int G, int B) commandBar,
         (int R, int G, int B) control,
         (int R, int G, int B) text,
-        (int R, int G, int B) accent)
+        (int R, int G, int B) accent,
+        string? ornament = null)
     {
         Color tb = Rgb(titleBar), sf = Rgb(surface), cb = Rgb(commandBar), ct = Rgb(control), tx = Rgb(text), ac = Rgb(accent);
         Color menu = Mix(cb, ct, 0.4);
@@ -281,7 +288,8 @@ internal sealed record ThemePalette
             MenuText = tx,
             MenuDisabledText = Mix(tx, menu, 0.5),
             MenuSeparator = Mix(menu, tx, 0.14),
-            MenuIconAccent = ac
+            MenuIconAccent = ac,
+            Ornament = UI.TitleOrnament.Normalize(ornament)
         };
     }
 

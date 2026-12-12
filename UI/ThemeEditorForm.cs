@@ -4,7 +4,8 @@ using Explorer2.Configuration;
 namespace Explorer2.UI;
 
 /// <summary>
-/// Preferences > Theme > Customize...: makes a color theme from six colors, with a drawn copy of an
+/// Preferences > Theme > Customize...: makes a color theme from six colors and a title bar ornament
+/// (<see cref="TitleOrnament"/>), with a drawn copy of an
 /// Explorer2 window that shows them at once. Real windows change on Apply or Save (they reopen to
 /// take new colors). A theme saved under a built-in theme's name replaces its colors until Reset.
 /// Themes are shared as one line of text (Copy code / Paste code).
@@ -18,6 +19,7 @@ internal sealed class ThemeEditorForm : Form
     private readonly MockupPanel _mockup;
     private readonly RadioButton _lightList;
     private readonly RadioButton _darkList;
+    private readonly ComboBox _ornament;
     private readonly TextBox _name;
     private readonly Button _resetOrDelete;
     private readonly Label _status;
@@ -49,7 +51,7 @@ internal sealed class ThemeEditorForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 9f);
-        ClientSize = new Size(600, 548);
+        ClientSize = new Size(600, 582);
 
         Label startLabel = new() { Text = "Start from:", Location = new Point(16, 17), AutoSize = true };
         _startFrom = new ComboBox
@@ -99,27 +101,45 @@ internal sealed class ThemeEditorForm : Form
             ForeColor = SystemColors.GrayText
         };
 
-        Label nameLabel = new() { Text = "Name:", Location = new Point(16, 442), AutoSize = true };
-        _name = new TextBox { Location = new Point(96, 438), Size = new Size(220, 24), MaxLength = 40 };
+        Label ornamentLabel = new() { Text = "Title bar ornament:", Location = new Point(16, 440), AutoSize = true };
+        _ornament = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Location = new Point(170, 436),
+            Size = new Size(146, 24)
+        };
+        _ornament.Items.AddRange(TitleOrnament.Names);
+        _ornament.SelectedIndexChanged += (_, _) => UpdatePreview();
+        Label ornamentNote = new()
+        {
+            Text = "A pattern behind the tabs.",
+            Location = new Point(326, 440),
+            AutoSize = true,
+            ForeColor = SystemColors.GrayText
+        };
+
+        Label nameLabel = new() { Text = "Name:", Location = new Point(16, 476), AutoSize = true };
+        _name = new TextBox { Location = new Point(96, 472), Size = new Size(220, 24), MaxLength = 40 };
         _name.TextChanged += (_, _) => UpdateButtons();
 
-        _resetOrDelete = new Button { Location = new Point(326, 437), Size = new Size(110, 27) };
+        _resetOrDelete = new Button { Location = new Point(326, 471), Size = new Size(110, 27) };
         _resetOrDelete.Click += (_, _) => ResetOrDelete();
 
-        Button copy = new() { Text = "Copy code", Location = new Point(16, 476), Size = new Size(96, 27) };
+        Button copy = new() { Text = "Copy code", Location = new Point(16, 510), Size = new Size(96, 27) };
         copy.Click += (_, _) => CopyCode();
-        Button paste = new() { Text = "Paste code", Location = new Point(118, 476), Size = new Size(96, 27) };
+        Button paste = new() { Text = "Paste code", Location = new Point(118, 510), Size = new Size(96, 27) };
         paste.Click += (_, _) => PasteCode();
-        _status = new Label { Location = new Point(220, 481), Size = new Size(364, 20), ForeColor = SystemColors.GrayText };
+        _status = new Label { Location = new Point(220, 515), Size = new Size(364, 20), ForeColor = SystemColors.GrayText };
 
-        Button apply = new() { Text = "Apply", Location = new Point(334, 510), Size = new Size(80, 27) };
+        Button apply = new() { Text = "Apply", Location = new Point(334, 544), Size = new Size(80, 27) };
         apply.Click += (_, _) => Store(close: false);
-        Button saveButton = new() { Text = "Save", Location = new Point(420, 510), Size = new Size(80, 27) };
+        Button saveButton = new() { Text = "Save", Location = new Point(420, 544), Size = new Size(80, 27) };
         saveButton.Click += (_, _) => Store(close: true);
-        Button cancel = new() { Text = "Cancel", Location = new Point(506, 510), Size = new Size(80, 27) };
+        Button cancel = new() { Text = "Cancel", Location = new Point(506, 544), Size = new Size(80, 27) };
         cancel.Click += (_, _) => Close();
 
         Controls.AddRange([startLabel, _startFrom, _mockup, listLabel, _lightList, _darkList, listNote,
+            ornamentLabel, _ornament, ornamentNote,
             nameLabel, _name, _resetOrDelete, copy, paste, _status, apply, saveButton, cancel]);
         AcceptButton = saveButton;
         CancelButton = cancel;
@@ -175,6 +195,7 @@ internal sealed class ThemeEditorForm : Form
         _colors[5] = k.Accent;
         _darkList.Checked = theme.IsDark;
         _lightList.Checked = !theme.IsDark;
+        _ornament.SelectedItem = theme.Ornament ?? TitleOrnament.None;
         _name.Text = name;
         _loading = false;
         UpdatePreview();
@@ -196,7 +217,8 @@ internal sealed class ThemeEditorForm : Form
     private ThemePalette Current(string? name = null) => ThemePalette.FromKeys(
         name ?? (_name.Text.Trim() is { Length: > 0 } n ? n : "My theme"),
         _darkList.Checked,
-        new ThemeKeys(_colors[0], _colors[1], _colors[2], _colors[3], _colors[4], _colors[5]));
+        new ThemeKeys(_colors[0], _colors[1], _colors[2], _colors[3], _colors[4], _colors[5]),
+        _ornament.SelectedItem as string);
 
     private void UpdatePreview()
     {
@@ -349,8 +371,9 @@ internal sealed class ThemeEditorForm : Form
             using Font glyphs = new("Segoe Fluent Icons", 9f);
             bool fluent = glyphs.Name == "Segoe Fluent Icons";
 
-            // Title bar with two tabs: the selected one joins the address row below
+            // Title bar (with the theme's ornament) and two tabs: the selected one joins the address row below
             Fill(g, p.TitleBar, 0, 0, W, titleH);
+            TitleOrnament.Draw(g, new Rectangle(0, 0, W - (int)(104 * s), titleH - 1), p.Ornament, p.TitleBar, p.IsDark);
             Rectangle selected = new((int)(8 * s), (int)(6 * s), (int)(150 * s), titleH - (int)(6 * s) + 1);
             using (GraphicsPath tab = TopRounded(selected, (int)(7 * s)))
             using (SolidBrush brush = new(p.Surface))
