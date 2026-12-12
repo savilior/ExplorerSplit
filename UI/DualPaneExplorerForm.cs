@@ -81,6 +81,16 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
     private readonly Control _searchOptionsBtn;
     private readonly Control _closeSearchBtn;
 
+    // The window's command bar (New ... | ... | Split, Preview); hidden in split mode, where each pane
+    // has its own strip and "See more", Split and Preview move into the title bar
+    private readonly Panel _commandBarRow;
+    private readonly Panel _commandBottomBorder;
+    private readonly FlowLayoutPanel _leftCommandFlow;
+    private readonly FlowLayoutPanel _rightCommandFlow;
+    private readonly Control _moreBtn;
+    private readonly Control _splitBtn;
+    private readonly Control _previewBtn;
+
     private TabbedExplorerPane _selectedPane;
     private bool _isSplitEnabled;
     private bool _isPreviewEnabled;
@@ -164,7 +174,11 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         _titleTabBar.MouseDown += OnTitleTabBarMouseDown;
         _titleTabBar.MouseUp += OnTitleTabBarMouseUp;
         _titleTabBar.MouseDoubleClick += OnTitleTabBarMouseDoubleClick;
-        _titleTabBar.Resize += (_, _) => _titleTabBar.Invalidate();
+        _titleTabBar.Resize += (_, _) =>
+        {
+            LayoutTitleBarCommands();
+            _titleTabBar.Invalidate();
+        };
 
         // =====================================================================
         // ROW 1: Back, Forward, Up, Refresh + Breadcrumb Address Bar + Search Box
@@ -207,7 +221,7 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         // =====================================================================
         // ROW 2: Windows 11 Command Bar (New v | Cut Copy Paste Rename Share Delete | Sort v View v ... | Split)
         // =====================================================================
-        Panel commandBarRow = new()
+        Panel commandBarRow = _commandBarRow = new()
         {
             Dock = DockStyle.Top,
             Height = 44,
@@ -215,7 +229,7 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
             Padding = new Padding(10, 6, 12, 6)
         };
 
-        FlowLayoutPanel leftCommandFlow = new()
+        FlowLayoutPanel leftCommandFlow = _leftCommandFlow = new()
         {
             Dock = DockStyle.Left,
             AutoSize = true,
@@ -243,6 +257,7 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         Control viewDropdownBtn = CreateCommandBarDropdownButton("View", 78, DrawViewLinesIcon, ShowViewMenu);
         Control? moreBtn = null;
         moreBtn = CreateVectorIconButton("See more", 36, 32, DrawMoreDotsIcon, () => ShowMoreMenu(moreBtn!));
+        _moreBtn = moreBtn;
 
         // Shown only while the active tab shows search results (like File Explorer's search mode)
         _searchOptionsBtn = CreateCommandBarDropdownButton("Search options", 132, DrawSearchMagnifierIcon, ShowSearchOptionsMenu);
@@ -273,8 +288,9 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
             CreateVerticalCommandSeparator(),
             moreBtn
         ]);
+        _searchButtonsHomeIndex = leftCommandFlow.Controls.GetChildIndex(_searchOptionsBtn);
 
-        FlowLayoutPanel rightCommandFlow = new()
+        FlowLayoutPanel rightCommandFlow = _rightCommandFlow = new()
         {
             Dock = DockStyle.Right,
             AutoSize = true,
@@ -298,11 +314,13 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
             ToggleDualPaneSplit,
             "Toggle side-by-side Split View (Ctrl+Shift+S)");
 
+        _splitBtn = splitBtn;
+        _previewBtn = previewBtn;
         rightCommandFlow.Controls.AddRange([splitBtn, previewBtn]);
         commandBarRow.Controls.Add(rightCommandFlow);
         commandBarRow.Controls.Add(leftCommandFlow);
 
-        Panel commandBottomBorder = new()
+        Panel commandBottomBorder = _commandBottomBorder = new()
         {
             Dock = DockStyle.Top,
             Height = 1,
@@ -884,7 +902,10 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         _leftPaneAddTabBounds = Rectangle.Empty;
         _rightPaneAddTabBounds = Rectangle.Empty;
 
-        int captionLeft = _minCaptionBounds.Left;
+        // In split mode "See more", Split and Preview sit left of Minimize: the tabs stop before them
+        int captionLeft = _isSplitEnabled && _moreBtn.Parent == _titleTabBar
+            ? _moreBtn.Left
+            : _minCaptionBounds.Left;
         int leftZoneStartX = GetLeftFilesPaneHorizontalStartX();
 
         // Draw App Icon and Name ("Explorer2") on the left side of the title bar above the Left Source Pane
@@ -1706,8 +1727,13 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         // The window's address and search box follow the selected pane's active tab
         _topRow.Sync(tab);
 
+        PlaceSearchButtons();
         _searchOptionsBtn.Visible = tab.IsShowingSearch;
         _closeSearchBtn.Visible = tab.IsShowingSearch;
+        if (_isSplitEnabled)
+        {
+            FitPaneStrip(_selectedPane);
+        }
 
         Text = $"{tab.Title} — File Explorer";
         if (moveTreeHighlight)
@@ -2607,6 +2633,9 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         return btn;
     }
 
+    /// <summary>Width of a dropdown button showing only its icon and chevron (no label).</summary>
+    private const int CompactDropdownWidth = 44;
+
     private Control CreateCommandBarDropdownButton(
         string label,
         int width,
@@ -2636,17 +2665,22 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
                 g.FillPath(hoverBrush, path);
             }
 
-            Rectangle iconBox = new(6, 4, 22, 24);
+            // Centered on the button's height, so the icon lines up with the label in shorter strips too
+            Rectangle iconBox = new(6, (btn.Height - 24) / 2, 22, 24);
             drawIcon(g, iconBox, _textColor);
 
-            Rectangle textBox = new(28, 0, btn.Width - 44, btn.Height);
-            TextRenderer.DrawText(
-                g,
-                label,
-                _uiFont,
-                textBox,
-                _textColor,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            // A compact button (too narrow for the label) shows just the icon and the chevron
+            if (btn.Width >= CompactDropdownWidth + 10)
+            {
+                Rectangle textBox = new(28, 0, btn.Width - 44, btn.Height);
+                TextRenderer.DrawText(
+                    g,
+                    label,
+                    _uiFont,
+                    textBox,
+                    _textColor,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
 
             DrawDownChevron(g, new Rectangle(btn.Width - 16, (btn.Height - 8) / 2 + 1, 8, 8), _mutedTextColor);
         };
@@ -2690,7 +2724,14 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
                 g.FillPath(brush, path);
             }
 
-            Rectangle iconBox = new(8, 4, 22, 24);
+            // A compact button (too narrow for the label) shows just the icon, centered
+            if (btn.Width < 50)
+            {
+                drawIcon(g, new Rectangle((btn.Width - 22) / 2, (btn.Height - 24) / 2, 22, 24), _textColor);
+                return;
+            }
+
+            Rectangle iconBox = new(8, (btn.Height - 24) / 2, 22, 24);
             drawIcon(g, iconBox, _textColor);
 
             Rectangle textBox = new(32, 0, btn.Width - 36, btn.Height);

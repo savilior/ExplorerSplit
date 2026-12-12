@@ -21,17 +21,132 @@ internal sealed partial class DualPaneExplorerForm
         _leftFilesPane.ShowActionStrip(_isSplitEnabled);
         _rightFilesPane.ShowActionStrip(_isSplitEnabled);
 
-        // In split mode each pane has its own address, search and navigation buttons
+        // In split mode each pane has its own address, search, navigation and command buttons, so
+        // the window's address row and command bar go; "See more", Split and Preview move into the
+        // title bar, left of Minimize
         _topNavRow.Visible = !_isSplitEnabled;
         _topNavDivider.Visible = !_isSplitEnabled;
+        _commandBarRow.Visible = !_isSplitEnabled;
+        _commandBottomBorder.Visible = !_isSplitEnabled;
         if (_isSplitEnabled && _topRow.IsEditingAddress)
         {
             _topRow.ExitAddressEditMode();
         }
+
+        PlaceWindowCommands();
+        PlaceSearchButtons();
+        _titleTabBar.Invalidate();
     }
 
     /// <summary>Height of a pane's action strip.</summary>
     private const int PaneActionStripHeight = 30;
+
+    // Each pane's action strip, and its New / Sort / View buttons (shown without labels when narrow)
+    private readonly Dictionary<TabbedExplorerPane, FlowLayoutPanel> _paneStrips = new();
+    private readonly Dictionary<TabbedExplorerPane, (Control New, Control Sort, Control View)> _paneDropdowns = new();
+
+    // Where Search options / Close search sit in the window's command bar (after View)
+    private int _searchButtonsHomeIndex;
+
+    /// <summary>
+    /// Puts "See more", Split and Preview in the title bar (split mode) or back at the ends of the
+    /// window's command bar.
+    /// </summary>
+    private void PlaceWindowCommands()
+    {
+        Control[] buttons = [_moreBtn, _splitBtn, _previewBtn];
+        if (_isSplitEnabled)
+        {
+            if (_moreBtn.Parent != _titleTabBar)
+            {
+                _titleTabBar.Controls.AddRange(buttons);
+            }
+
+            LayoutTitleBarCommands();
+        }
+        else if (_moreBtn.Parent != _leftCommandFlow)
+        {
+            _leftCommandFlow.Controls.Add(_moreBtn);
+            _rightCommandFlow.Controls.AddRange([_splitBtn, _previewBtn]);
+        }
+    }
+
+    /// <summary>Lines up "See more", Split and Preview right before the Minimize button.</summary>
+    private void LayoutTitleBarCommands()
+    {
+        if (_moreBtn is null || _moreBtn.Parent != _titleTabBar)
+        {
+            return;
+        }
+
+        const int captionButtonsWidth = 46 * 3;
+        int x = _titleTabBar.Width - captionButtonsWidth - 8;
+        foreach (Control button in new[] { _previewBtn, _splitBtn, _moreBtn })
+        {
+            x -= button.Width;
+            button.Location = new Point(x, (_titleTabBar.Height - 1 - button.Height) / 2);
+            x -= 4;
+        }
+    }
+
+    /// <summary>
+    /// Search options / Close search (shown while searching): in the window's command bar, or in
+    /// split mode on the selected pane's strip, compact (icon only, with tooltips).
+    /// </summary>
+    private void PlaceSearchButtons()
+    {
+        if (_isSplitEnabled && _paneStrips.TryGetValue(_selectedPane, out FlowLayoutPanel? strip))
+        {
+            if (_searchOptionsBtn.Parent != strip)
+            {
+                strip.Controls.AddRange([_searchOptionsBtn, _closeSearchBtn]);
+                _searchOptionsBtn.Size = new Size(CompactDropdownWidth, PaneActionStripHeight - 3);
+                _closeSearchBtn.Size = new Size(32, PaneActionStripHeight - 3);
+                _toolTip.SetToolTip(_searchOptionsBtn, "Search options");
+                FitPaneStrip(_selectedPane);
+            }
+        }
+        else if (!_isSplitEnabled && _searchOptionsBtn.Parent != _leftCommandFlow)
+        {
+            _searchOptionsBtn.Size = new Size(132, 32);
+            _closeSearchBtn.Size = new Size(112, 32);
+            _toolTip.SetToolTip(_searchOptionsBtn, null);
+            _leftCommandFlow.Controls.AddRange([_searchOptionsBtn, _closeSearchBtn]);
+            _leftCommandFlow.Controls.SetChildIndex(_searchOptionsBtn, _searchButtonsHomeIndex);
+            _leftCommandFlow.Controls.SetChildIndex(_closeSearchBtn, _searchButtonsHomeIndex + 1);
+        }
+    }
+
+    /// <summary>
+    /// Shows New, Sort and View with their labels when the pane is wide enough for the whole strip,
+    /// otherwise as icon + chevron only, so the buttons on the right stay visible.
+    /// </summary>
+    private void FitPaneStrip(TabbedExplorerPane pane)
+    {
+        if (!_paneStrips.TryGetValue(pane, out FlowLayoutPanel? strip) ||
+            !_paneDropdowns.TryGetValue(pane, out var dropdowns))
+        {
+            return;
+        }
+
+        const int newWide = 74, sortWide = 72, viewWide = 74;
+        int otherWidth = 0;
+        foreach (Control c in strip.Controls)
+        {
+            if (c.Visible && c != dropdowns.New && c != dropdowns.Sort && c != dropdowns.View)
+            {
+                otherWidth += c.Width + c.Margin.Horizontal;
+            }
+        }
+
+        // Sort and View lose their labels first, New last
+        int available = strip.ClientSize.Width - otherWidth - strip.Padding.Horizontal - 3 * 2;
+        bool sortViewCompact = newWide + sortWide + viewWide > available;
+        bool newCompact = newWide + 2 * CompactDropdownWidth > available;
+        dropdowns.New.Width = newCompact ? CompactDropdownWidth : newWide;
+        dropdowns.Sort.Width = sortViewCompact ? CompactDropdownWidth : sortWide;
+        dropdowns.View.Width = sortViewCompact ? CompactDropdownWidth : viewWide;
+    }
 
     /// <summary>A split pane's own address bar and search box (acting on that pane only).</summary>
     private AddressSearchRow CreatePaneAddressRow(TabbedExplorerPane pane) =>
@@ -40,7 +155,7 @@ internal sealed partial class DualPaneExplorerForm
 
     /// <summary>
     /// What a pane shows above its file list in split mode: its address + search row, then a strip
-    /// with New | Back, Forward, Up, Refresh | Cut, Copy, Paste, Rename, Share, Delete for that pane
+    /// with New | Back, Forward, Up, Refresh | Cut, Copy, Paste, Rename, Share, Delete | Sort, View for that pane
     /// (a click also makes it the active pane), so the commands are close to the files they act on.
     /// </summary>
     private void AddPaneActionStrip(TabbedExplorerPane pane, AddressSearchRow row)
@@ -118,6 +233,28 @@ internal sealed partial class DualPaneExplorerForm
         Control? share = null;
         share = Add("Share", DrawShareArrowIcon, _ => ShareOrCopyActiveSelection(share!), refocus: false);
         Add("Delete (Del)", DrawTrashCanIcon, tab => tab.InvokeShellVerb("delete"));
+        AddSeparator();
+
+        Control AddDropdown(string label, int width, Action<Graphics, Rectangle, Color> icon, Action<Control> open)
+        {
+            Control button = CreateCommandBarDropdownButton(label, width, icon, anchor =>
+            {
+                SetSelectedPane(pane, moveTreeHighlight: false);
+                open(anchor);
+            });
+            button.Height = PaneActionStripHeight - 3;
+            button.Margin = new Padding(0, 0, 2, 0);
+            _toolTip.SetToolTip(button, label);
+            strip.Controls.Add(button);
+            return button;
+        }
+
+        Control sortBtn = AddDropdown("Sort", 72, DrawSortArrowsIcon, ShowSortMenu);
+        Control viewBtn = AddDropdown("View", 74, DrawViewLinesIcon, ShowViewMenu);
+
+        _paneStrips[pane] = strip;
+        _paneDropdowns[pane] = (newBtn, sortBtn, viewBtn);
+        strip.Resize += (_, _) => FitPaneStrip(pane);
 
         // The address row on top, the strip under it
         Panel header = new()

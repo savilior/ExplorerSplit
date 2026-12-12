@@ -180,7 +180,7 @@ A favorite whose folder or file can't be found (moved, deleted, drive not connec
 
 Toggle with **Ctrl+Shift+S** (changeable in **...** → **Preferences**) or the **Split** button. **Tab** switches between the left and right pane; **Ctrl+Shift+E** goes to the navigation pane and **Tab** comes back to the active pane.
 
-Each pane has its own address bar (breadcrumbs) and search box, and under them a strip with **New** | **Back**, **Forward**, **Up**, **Refresh** | **Cut**, **Copy**, **Paste**, **Rename**, **Share** and **Delete** for that pane (a click also makes it the active pane), so you can copy in one pane and paste in the other without reaching for the command bar. The window's own address row is hidden in split mode; **Ctrl+L**, **Alt+D** and **Ctrl+F** go to the active pane's address bar or search box.
+Each pane has its own address bar (breadcrumbs) and search box, and under them a strip with **New** | **Back**, **Forward**, **Up**, **Refresh** | **Cut**, **Copy**, **Paste**, **Rename**, **Share**, **Delete** | **Sort**, **View** for that pane (a click also makes it the active pane), so you can copy in one pane and paste in the other. In a narrow pane, Sort, View and New show just their icons. While a pane shows search results, **Search options** and **Close search** appear at the end of its strip. The window's own address row and command bar are hidden in split mode; **See more** (…), **Split** and **Preview** move to the title bar, left of Minimize; **Ctrl+L**, **Alt+D** and **Ctrl+F** go to the active pane's address bar or search box.
 
 | Key | Action |
 |---|---|
@@ -240,7 +240,7 @@ Explorer2 only watches which window is in front and then types the path into the
 
 ### Preview pane
 
-Click **Preview** in the command bar. It uses the same preview handlers as File Explorer. Office does not preview files downloaded from the internet until they are unblocked (file **Properties → Unblock**).
+Click **Preview** in the command bar (in the title bar in split mode). It uses the same preview handlers as File Explorer. Office does not preview files downloaded from the internet until they are unblocked (file **Properties → Unblock**).
 
 ### Preferences
 
