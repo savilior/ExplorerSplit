@@ -27,7 +27,8 @@ Split mode and its keyboard control are inspired by the dual-pane file managers 
 - **F3 quick viewer** — native previews for PDF and Office files, images, text (UTF-8 / UTF-16 / ANSI) and hex.
 - **Preview pane** using the registered Windows preview handlers (PDF, Word, Excel, PowerPoint, mail, …).
 - **Native Share sheet**, Sort / Group by / View menus, breadcrumb address bar.
-- **See more (…) menu like File Explorer's** — Undo / Redo, Pin to Quick access, Compress to ZIP file, Add to favorites, Copy path, selection commands, Properties and Options; on **This PC** also Map / Disconnect network drive, Add a network location and Connect to a media server. Explorer2 adds Open in Terminal and, in split mode, Sync other pane to this folder.
+- **See more (…) menu for the pane** — Undo / Redo, Pin to Quick access, Compress to ZIP file, Add to favorites, Copy path, selection commands and Properties; in split mode also Sync other pane to this folder. Each split pane has its own.
+- **Gear menu for the window** (title bar, left of Minimize) — Connect to a media server, Add a network location, Map / Disconnect network drive, **Global Options** (File Explorer Options), Explorer2's **Preferences**, Take the tour and Open in Terminal.
 - **Native search in the active pane** — the same query engine as File Explorer (names, properties, `kind:`, `date:`, `size:` ...), updated as you type, with the **Search options** menu (Current folder / All subfolders, Date modified, Kind, Size, Other properties, Advanced options) and **Close search**. Advanced options are File Explorer's own settings; File contents applies at once, System files and Zipped folders after Explorer2 restarts.
 - **Open/Save dialogs from Explorer2** — when an app shows a Windows Open, Save or Select-folder dialog, your Explorer2 window comes forward, still in its folder; pick there and **OK** hands the folder (or the file to open) to the dialog. See [Open and Save dialogs](#open-and-save-dialogs).
 - **Optional default-Explorer replacement** — open folders and **Win+E** in Explorer2.
@@ -53,7 +54,7 @@ Split mode and its keyboard control are inspired by the dual-pane file managers 
 3. Run `Explorer2.exe`. An Explorer2 window opens and an icon appears in the notification area (system tray).
 
    The app isn't code-signed yet, so Windows SmartScreen may show *"Windows protected your PC"* the first time. Click **More info → Run anyway**.
-4. Optional — in an Explorer2 window, open **"..." → Preferences** and turn on **Run at Windows Startup** and/or **Replace Default File Explorer** (opens folders and **Win+E** in Explorer2; **Win+Shift+E** or **Alt+Shift+E** still opens the native File Explorer). Save As / Open dialogs in other apps bring up Explorer2 separately, see [Open and Save dialogs](#open-and-save-dialogs).
+4. Optional — in an Explorer2 window, open the **gear → Preferences** and turn on **Run at Windows Startup** and/or **Replace Default File Explorer** (opens folders and **Win+E** in Explorer2; **Win+Shift+E** or **Alt+Shift+E** still opens the native File Explorer). Save As / Open dialogs in other apps bring up Explorer2 separately, see [Open and Save dialogs](#open-and-save-dialogs).
 
 ### Build from source
 
@@ -86,7 +87,7 @@ Split mode and its keyboard control are inspired by the dual-pane file managers 
 
    An Explorer2 window opens and an icon appears in the notification area (system tray). Pin `Explorer2.exe` to Start or the taskbar if you like.
 
-5. **Optional** — in an Explorer2 window, open **"..." → Preferences** and turn on:
+5. **Optional** — in an Explorer2 window, open the **gear → Preferences** and turn on:
    - **Run at Windows Startup** to keep Explorer2 ready in the background.
    - **Replace Default File Explorer** to open folders and **Win+E** in Explorer2 (**Win+Shift+E** or **Alt+Shift+E** still opens the native File Explorer).
 
@@ -101,7 +102,7 @@ dotnet publish Explorer2.csproj -c Release -r win-x64 --self-contained false -o 
 
 ### Uninstalling
 
-1. In an Explorer2 window, open **"..." → Preferences** and turn **off** *Replace Default File Explorer* and *Run at Windows Startup* (this restores Windows' own settings).
+1. In an Explorer2 window, open the **gear → Preferences** and turn **off** *Replace Default File Explorer* and *Run at Windows Startup* (this restores Windows' own settings).
 2. Click **Exit**.
 3. Delete the install folder (`%LOCALAPPDATA%\Programs\Explorer2`) and the settings folder (`%APPDATA%\Explorer2`).
 
@@ -180,7 +181,7 @@ A favorite whose folder or file can't be found (moved, deleted, drive not connec
 
 Toggle with **Ctrl+Shift+S** (changeable in **...** → **Preferences**) or the **Split** button. **Tab** switches between the left and right pane; **Ctrl+Shift+E** goes to the navigation pane and **Tab** comes back to the active pane.
 
-Each pane has its own address bar (breadcrumbs) and search box, and under them a strip with **New** | **Back**, **Forward**, **Up**, **Refresh** | **Cut**, **Copy**, **Paste**, **Rename**, **Share**, **Delete** | **Sort**, **View** for that pane (a click also makes it the active pane), so you can copy in one pane and paste in the other. In a narrow pane, Sort, View and New show just their icons. While a pane shows search results, **Search options** and **Close search** appear at the end of its strip. The window's own address row and command bar are hidden in split mode; **See more** (…), **Split** and **Preview** move to the title bar, left of Minimize; **Ctrl+L**, **Alt+D** and **Ctrl+F** go to the active pane's address bar or search box.
+Each pane has its own address bar (breadcrumbs) and search box, and under them a strip with **New** | **Back**, **Forward**, **Up**, **Refresh** | **Cut**, **Copy**, **Paste**, **Rename**, **Share**, **Delete** | **Sort**, **View** | **See more** (…) for that pane (a click also makes it the active pane), so you can copy in one pane and paste in the other. In a narrow pane, Sort, View and New show just their icons. While a pane shows search results, **Search options** and **Close search** appear at the end of its strip. The window's own address row and command bar are hidden in split mode; **Split** and **Preview** move to the title bar, next to the gear; **Ctrl+L**, **Alt+D** and **Ctrl+F** go to the active pane's address bar or search box.
 
 | Key | Action |
 |---|---|

@@ -82,14 +82,16 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
     private readonly Control _closeSearchBtn;
 
     // The window's command bar (New ... | ... | Split, Preview); hidden in split mode, where each pane
-    // has its own strip and "See more", Split and Preview move into the title bar
+    // has its own strip and Split and Preview move into the title bar, next to the gear
     private readonly Panel _commandBarRow;
     private readonly Panel _commandBottomBorder;
     private readonly FlowLayoutPanel _leftCommandFlow;
     private readonly FlowLayoutPanel _rightCommandFlow;
-    private readonly Control _moreBtn;
     private readonly Control _splitBtn;
     private readonly Control _previewBtn;
+
+    // The gear (Settings) in the title bar, left of Minimize, in both modes: the window's own commands
+    private readonly Control _gearBtn;
 
     private TabbedExplorerPane _selectedPane;
     private bool _isSplitEnabled;
@@ -257,7 +259,11 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         Control viewDropdownBtn = CreateCommandBarDropdownButton("View", 78, DrawViewLinesIcon, ShowViewMenu);
         Control? moreBtn = null;
         moreBtn = CreateVectorIconButton("See more", 36, 32, DrawMoreDotsIcon, () => ShowMoreMenu(moreBtn!));
-        _moreBtn = moreBtn;
+
+        Control? gearBtn = null;
+        gearBtn = CreateVectorIconButton("Settings", 36, 32, DrawGearIcon, () => ShowGearMenu(gearBtn!));
+        _gearBtn = gearBtn;
+        _titleTabBar.Controls.Add(_gearBtn);
 
         // Shown only while the active tab shows search results (like File Explorer's search mode)
         _searchOptionsBtn = CreateCommandBarDropdownButton("Search options", 132, DrawSearchMagnifierIcon, ShowSearchOptionsMenu);
@@ -299,16 +305,17 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
             Padding = Padding.Empty
         };
 
+        // Split and Preview show only their icons (the tooltips name them)
         Control previewBtn = CreateCommandBarToggleButton(
             "Preview",
-            86,
+            36,
             DrawPreviewPaneIcon,
             () => _isPreviewEnabled,
             TogglePreviewPane,
             "Show or hide the preview pane (Alt+P)");
         Control splitBtn = CreateCommandBarToggleButton(
             "Split",
-            76,
+            36,
             DrawSplitPaneIcon,
             () => _isSplitEnabled,
             ToggleDualPaneSplit,
@@ -902,10 +909,8 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         _leftPaneAddTabBounds = Rectangle.Empty;
         _rightPaneAddTabBounds = Rectangle.Empty;
 
-        // In split mode "See more", Split and Preview sit left of Minimize: the tabs stop before them
-        int captionLeft = _isSplitEnabled && _moreBtn.Parent == _titleTabBar
-            ? _moreBtn.Left
-            : _minCaptionBounds.Left;
+        // The gear (and in split mode Split and Preview) sit left of Minimize: the tabs stop before them
+        int captionLeft = Math.Min(_minCaptionBounds.Left, TitleBarCommandsLeft);
         int leftZoneStartX = GetLeftFilesPaneHorizontalStartX();
 
         // Draw App Icon and Name ("Explorer2") on the left side of the title bar above the Left Source Pane
@@ -2182,8 +2187,9 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
     private const string NetworkPath = "::{F02C1A0D-BE21-4350-88B0-7367FC96EF3C}";
 
     /// <summary>
-    /// The command bar's "See more" (...) menu, laid out like File Explorer's: its items depend on
-    /// the location (This PC adds the network drive commands) and on the selection.
+    /// A pane's "See more" (...) menu (in the command bar, or on a split pane's strip), laid out
+    /// like File Explorer's: the commands that act on that pane's folder and selection. The
+    /// window-wide ones are in the gear menu.
     /// </summary>
     private void ShowMoreMenu(Control anchor)
     {
@@ -2203,34 +2209,29 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         void Add(string text, Action<Graphics, Rectangle, Color, Color> icon, Action onClick, string? shortcut = null) =>
             menu.Items.Add(Win11MenuRenderer.CreateIconMenuItem(text, _isDarkMode, icon, (_, _) => onClick(), shortcut));
 
-        Add("Undo", Win11MenuRenderer.Glyph("", accent: true), tab.UndoLastAction, "Ctrl+Z");
-        Add("Redo", Win11MenuRenderer.Glyph("", accent: true), tab.RedoLastAction, "Ctrl+Y");
+        Add("Undo", Win11MenuRenderer.Glyph("\uE7A7", accent: true), tab.UndoLastAction, "Ctrl+Z");
+        Add("Redo", Win11MenuRenderer.Glyph("\uE7A6", accent: true), tab.RedoLastAction, "Ctrl+Y");
 
+        // (This PC's network commands are in the gear menu)
         if (isThisPc)
         {
-            menu.Items.Add(new ToolStripSeparator());
-            Add("Connect to a media server", Win11MenuRenderer.Glyph(""), () => tab.NavigateToPath(NetworkPath));
-            Add("Add a network location", Win11MenuRenderer.Glyph(""), AddNetworkLocation);
-            Add("Map network drive", Win11MenuRenderer.Glyph(""),
-                () => NativeMethods.WNetConnectionDialog(Handle, NativeMethods.RESOURCETYPE_DISK));
-            Add("Disconnect network drive", Win11MenuRenderer.Glyph(""),
-                () => NativeMethods.WNetDisconnectDialog(Handle, NativeMethods.RESOURCETYPE_DISK));
+            // No pin / ZIP / copy path for This PC or the drives in it
         }
         else if (selectedCount == 0)
         {
             if (Directory.Exists(folder))
             {
                 menu.Items.Add(new ToolStripSeparator());
-                Add("Pin to Quick access", Win11MenuRenderer.Glyph("", accent: true), () => PinFolderToQuickAccess(folder));
+                Add("Pin to Quick access", Win11MenuRenderer.Glyph("\uE718", accent: true), () => PinFolderToQuickAccess(folder));
             }
         }
         else if (selectionIsFileSystem)
         {
             menu.Items.Add(new ToolStripSeparator());
-            Add("Compress to ZIP file", Win11MenuRenderer.Glyph(""), tab.CompressSelectionToZip);
+            Add("Compress to ZIP file", Win11MenuRenderer.Glyph("\uF012"), tab.CompressSelectionToZip);
             if (selectedPaths.All(Directory.Exists))
             {
-                Add("Pin to Quick access", Win11MenuRenderer.Glyph("", accent: true), () =>
+                Add("Pin to Quick access", Win11MenuRenderer.Glyph("\uE718", accent: true), () =>
                 {
                     tab.InvokeShellVerb("pintohome");
                     NotifyPinsChangedSoon();
@@ -2238,10 +2239,10 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
             }
             else
             {
-                Add("Add to favorites", Win11MenuRenderer.Glyph("", accent: true), () => tab.InvokeShellVerb("pintohome"));
+                Add("Add to favorites", Win11MenuRenderer.Glyph("\uE734", accent: true), () => tab.InvokeShellVerb("pintohome"));
             }
 
-            Add("Copy path", Win11MenuRenderer.Glyph(""), () => CopyQuotedPaths(selectedPaths));
+            Add("Copy path", Win11MenuRenderer.Glyph("\uE62F"), () => CopyQuotedPaths(selectedPaths));
         }
 
         menu.Items.Add(new ToolStripSeparator());
@@ -2250,13 +2251,44 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         Add("Invert selection", (g, r, text, accent) => DrawSelectionIcon(g, r, accent, text, filled: [false, true, true, false]), tab.InvertSelection);
 
         menu.Items.Add(new ToolStripSeparator());
-        Add("Properties", Win11MenuRenderer.Glyph(""),
+        Add("Properties", Win11MenuRenderer.Glyph("\uE90F"),
             () => tab.InvokeShellVerb("properties", onBackground: tab.GetSelectedItemCount() == 0), "Alt+Enter");
-        Add("Options", Win11MenuRenderer.Glyph(""), OpenWindowsFolderOptions);
+
+        // Explorer2's own addition, below the File Explorer commands
+        if (_isSplitEnabled)
+        {
+            menu.Items.Add(new ToolStripSeparator());
+            Add("Sync other pane to this folder", DrawSplitPaneMenuIcon, SyncInactivePaneToActive);
+        }
+
+        menu.Show(anchor, new Point(0, anchor.Height + 2));
+    }
+
+    /// <summary>
+    /// The title bar's gear: the window's own commands (This PC's network commands, File Explorer
+    /// Options, Explorer2's Preferences, the tour, Open in Terminal), as opposed to the "See more"
+    /// menu, whose commands act on one pane.
+    /// </summary>
+    private void ShowGearMenu(Control anchor)
+    {
+        ContextMenuStrip menu = Win11MenuRenderer.CreateMenu(_isDarkMode, _uiFont);
+        void Add(string text, Action<Graphics, Rectangle, Color, Color> icon, Action onClick) =>
+            menu.Items.Add(Win11MenuRenderer.CreateIconMenuItem(text, _isDarkMode, icon, (_, _) => onClick()));
+
+        // This PC's commands, whatever folder the panes show
+        Add("Connect to a media server", Win11MenuRenderer.Glyph("\uE968"), () => _selectedPane?.ActiveTab?.NavigateToPath(NetworkPath));
+        Add("Add a network location", Win11MenuRenderer.Glyph("\uE839"), AddNetworkLocation);
+        Add("Map network drive", Win11MenuRenderer.Glyph("\uE8CE"),
+            () => NativeMethods.WNetConnectionDialog(Handle, NativeMethods.RESOURCETYPE_DISK));
+        Add("Disconnect network drive", Win11MenuRenderer.Glyph("\uE8CD"),
+            () => NativeMethods.WNetDisconnectDialog(Handle, NativeMethods.RESOURCETYPE_DISK));
+
+        menu.Items.Add(new ToolStripSeparator());
+        Add("Global Options", Win11MenuRenderer.Glyph("\uE774"), OpenWindowsFolderOptions);
         if (TrayApplicationContext.Current is { } tray)
         {
             // Explorer2's own settings: the same list as the tray icon's menu
-            ToolStripMenuItem preferences = Win11MenuRenderer.CreateIconMenuItem("Preferences", _isDarkMode, Win11MenuRenderer.Glyph(""));
+            ToolStripMenuItem preferences = Win11MenuRenderer.CreateIconMenuItem("Preferences", _isDarkMode, Win11MenuRenderer.Glyph("\uE771"));
             preferences.DropDownItems.AddRange(tray.CreatePreferenceItems((text, onClick, isChecked, isRadio) =>
                 Win11MenuRenderer.CreateMenuItem(text, _isDarkMode, onClick, isChecked: isChecked, isCheckBox: !isRadio)).ToArray());
             menu.Items.Add(preferences);
@@ -2264,19 +2296,18 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
 
         if (!Configuration.AppPaths.IsDemo)
         {
-            Add("Take the tour", Win11MenuRenderer.Glyph(""), TourLauncher.Launch);
+            Add("Take the tour", Win11MenuRenderer.Glyph("\uE7BE"), TourLauncher.Launch);
         }
 
-        // Explorer2's own additions, below the File Explorer commands
         menu.Items.Add(new ToolStripSeparator());
-        Add("Open in Terminal", Win11MenuRenderer.Glyph(""), OpenActiveFolderInTerminal);
-        if (_isSplitEnabled)
-        {
-            Add("Sync other pane to this folder", DrawSplitPaneMenuIcon, SyncInactivePaneToActive);
-        }
+        Add("Open in Terminal", Win11MenuRenderer.Glyph("\uE756"), OpenActiveFolderInTerminal);
 
-        menu.Show(anchor, new Point(0, anchor.Height + 2));
+        // Right-aligned under the gear, which sits near the window's right edge
+        menu.Show(anchor, new Point(anchor.Width, anchor.Height + 2), ToolStripDropDownDirection.BelowLeft);
     }
+
+    private static void DrawGearIcon(Graphics g, Rectangle r, Color c) =>
+        Win11MenuRenderer.DrawGlyph(g, r, "\uE713", c);
 
     // Select all / Select none / Invert selection icons as in File Explorer: four squares, the
     // selected ones filled, inside a dashed selection frame (no frame for Select none).
@@ -2702,6 +2733,9 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
             Margin = new Padding(2, 0, 2, 0),
             Cursor = Cursors.Hand
         };
+
+        btn.AccessibleName = label;
+        btn.AccessibleRole = AccessibleRole.PushButton;
 
         bool hovered = false;
         btn.MouseEnter += (_, _) => { hovered = true; btn.Invalidate(); };

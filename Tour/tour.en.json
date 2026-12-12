@@ -48,7 +48,7 @@
     "c1.starInvert": "When something is selected, star inverts the selection: the rest gets selected instead.",
     "c1.escAny": "And whatever is selected, Escape clears it.",
 
-    "c2.intro": "Explorer2's own settings are in the See more menu, under Preferences.",
+    "c2.intro": "Explorer2's own settings are in the gear menu, under Preferences.",
     "c2.default": "Replace Default File Explorer opens folders in Explorer2, wherever you open them in Windows.",
     "c2.button": "The title bar button adds an Explorer2 button to File Explorer's own windows, to switch them to Explorer2 with one click.",
     "c2.theme": "The theme applies at once. Here is the dark theme.",

@@ -264,7 +264,7 @@ internal static class NativeMethods
 
     internal const uint RESOURCETYPE_DISK = 0x00000001;
 
-    // "Map network drive" / "Disconnect network drive" dialogs (This PC's See more menu).
+    // "Map network drive" / "Disconnect network drive" dialogs (the window's gear menu).
     [DllImport("mpr.dll")]
     internal static extern int WNetConnectionDialog(IntPtr hwnd, uint dwType);
 

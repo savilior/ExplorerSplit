@@ -56,7 +56,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _unpairAllItem = new ToolStripMenuItem("Close All Windows", null, (_, _) => _splitManager.UnpairAll(closeSecondary: false));
         ToolStripMenuItem exitItem = new("Exit", null, (_, _) => ExitApplication());
 
-        // The tray is a helper: windows and exit only. The settings are in a window's "..." > Preferences.
+        // The tray is a helper: windows and exit only. The settings are in a window's gear > Preferences.
         _menu = new ContextMenuStrip();
         _menu.Items.AddRange([
             _newWindowItem,
@@ -528,7 +528,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
 
     /// <summary>
-    /// The preferences, made fresh with their current state, for a window's "..." > Preferences.
+    /// The preferences, made fresh with their current state, for a window's gear > Preferences.
     /// </summary>
     internal List<ToolStripItem> CreatePreferenceItems(PreferenceItemFactory make)
     {

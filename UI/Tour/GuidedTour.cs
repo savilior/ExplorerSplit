@@ -763,10 +763,10 @@ internal sealed class GuidedTour : IMessageFilter
         await OpenProjects(ct);
 
         Task line = Say("c2.intro", ct);
-        Highlight(() => ScreenRect(W.TourControl("See more")));
+        Highlight(() => ScreenRect(W.TourControl("Settings")));
         await Wait(1200, ct);
-        await ClickAt(Center(ScreenRect(W.TourControl("See more"))), ct);
-        ContextMenuStrip menu = await OpenMenu(W.TourShowMoreMenu, ct);
+        await ClickAt(Center(ScreenRect(W.TourControl("Settings"))), ct);
+        ContextMenuStrip menu = await OpenMenu(W.TourShowGearMenu, ct);
         ToolStripMenuItem preferences = Item(menu, "Preferences");
         await PointAtItem(preferences, ct);
         preferences.ShowDropDown();

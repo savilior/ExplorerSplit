@@ -96,14 +96,8 @@ internal sealed partial class DualPaneExplorerForm
         return null;
     }
 
-    /// <summary>Opens the command bar's "..." menu, as a click on it does.</summary>
-    internal void TourShowMoreMenu()
-    {
-        if (TourControl("See more") is { } button)
-        {
-            ShowMoreMenu(button);
-        }
-    }
+    /// <summary>Opens the title bar's gear menu, as a click on it does.</summary>
+    internal void TourShowGearMenu() => ShowGearMenu(_gearBtn);
 
     /// <summary>The Favorites list in the navigation pane, or null when it isn't shown.</summary>
     internal FavoritesView? TourFavoritesView => FindFavoritesView(this);

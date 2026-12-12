@@ -22,8 +22,8 @@ internal sealed partial class DualPaneExplorerForm
         _rightFilesPane.ShowActionStrip(_isSplitEnabled);
 
         // In split mode each pane has its own address, search, navigation and command buttons, so
-        // the window's address row and command bar go; "See more", Split and Preview move into the
-        // title bar, left of Minimize
+        // the window's address row and command bar go; Split and Preview move into the title bar,
+        // next to the gear
         _topNavRow.Visible = !_isSplitEnabled;
         _topNavDivider.Visible = !_isSplitEnabled;
         _commandBarRow.Visible = !_isSplitEnabled;
@@ -49,43 +49,47 @@ internal sealed partial class DualPaneExplorerForm
     private int _searchButtonsHomeIndex;
 
     /// <summary>
-    /// Puts "See more", Split and Preview in the title bar (split mode) or back at the ends of the
-    /// window's command bar.
+    /// Puts Split and Preview in the title bar after the gear (split mode) or back at the right end
+    /// of the window's command bar.
     /// </summary>
     private void PlaceWindowCommands()
     {
-        Control[] buttons = [_moreBtn, _splitBtn, _previewBtn];
         if (_isSplitEnabled)
         {
-            if (_moreBtn.Parent != _titleTabBar)
+            if (_splitBtn.Parent != _titleTabBar)
             {
-                _titleTabBar.Controls.AddRange(buttons);
+                _titleTabBar.Controls.AddRange([_splitBtn, _previewBtn]);
             }
-
-            LayoutTitleBarCommands();
         }
-        else if (_moreBtn.Parent != _leftCommandFlow)
+        else if (_splitBtn.Parent != _rightCommandFlow)
         {
-            _leftCommandFlow.Controls.Add(_moreBtn);
             _rightCommandFlow.Controls.AddRange([_splitBtn, _previewBtn]);
         }
+
+        LayoutTitleBarCommands();
     }
 
-    /// <summary>Lines up "See more", Split and Preview right before the Minimize button.</summary>
+    /// <summary>Left edge of the title bar's buttons (gear, and Split, Preview in split mode).</summary>
+    private int TitleBarCommandsLeft => _gearBtn is { Parent: not null } gear ? gear.Left - 6 : int.MaxValue;
+
+    /// <summary>Lines up the gear (and in split mode Split and Preview after it) right before Minimize.</summary>
     private void LayoutTitleBarCommands()
     {
-        if (_moreBtn is null || _moreBtn.Parent != _titleTabBar)
+        if (_gearBtn is null)
         {
             return;
         }
 
         const int captionButtonsWidth = 46 * 3;
         int x = _titleTabBar.Width - captionButtonsWidth - 8;
-        foreach (Control button in new[] { _previewBtn, _splitBtn, _moreBtn })
+        Control[] buttons = _splitBtn.Parent == _titleTabBar
+            ? [_previewBtn, _splitBtn, _gearBtn]
+            : [_gearBtn];
+        foreach (Control button in buttons)
         {
             x -= button.Width;
             button.Location = new Point(x, (_titleTabBar.Height - 1 - button.Height) / 2);
-            x -= 4;
+            x -= 2;
         }
     }
 
@@ -151,11 +155,11 @@ internal sealed partial class DualPaneExplorerForm
     /// <summary>A split pane's own address bar and search box (acting on that pane only).</summary>
     private AddressSearchRow CreatePaneAddressRow(TabbedExplorerPane pane) =>
         new(this, () => pane, () => SetSelectedPane(pane, moveTreeHighlight: false),
-            height: 38, padding: new Padding(6, 5, 6, 5), maxSearchWidth: 220);
+            height: 38, padding: new Padding(6, 5, 6, 5), maxSearchWidth: 150);
 
     /// <summary>
     /// What a pane shows above its file list in split mode: its address + search row, then a strip
-    /// with New | Back, Forward, Up, Refresh | Cut, Copy, Paste, Rename, Share, Delete | Sort, View for that pane
+    /// with New | Back, Forward, Up, Refresh | Cut, Copy, Paste, Rename, Share, Delete | Sort, View | See more for that pane
     /// (a click also makes it the active pane), so the commands are close to the files they act on.
     /// </summary>
     private void AddPaneActionStrip(TabbedExplorerPane pane, AddressSearchRow row)
@@ -251,6 +255,17 @@ internal sealed partial class DualPaneExplorerForm
 
         Control sortBtn = AddDropdown("Sort", 72, DrawSortArrowsIcon, ShowSortMenu);
         Control viewBtn = AddDropdown("View", 74, DrawViewLinesIcon, ShowViewMenu);
+        AddSeparator();
+
+        // The pane's own "See more" menu (Undo, selection, Properties ...)
+        Control? moreBtn = null;
+        moreBtn = CreateVectorIconButton("See more", 28, PaneActionStripHeight - 3, DrawMoreDotsIcon, () =>
+        {
+            SetSelectedPane(pane, moveTreeHighlight: false);
+            ShowMoreMenu(moreBtn!);
+        });
+        moreBtn.Margin = new Padding(0, 0, 2, 0);
+        strip.Controls.Add(moreBtn);
 
         _paneStrips[pane] = strip;
         _paneDropdowns[pane] = (newBtn, sortBtn, viewBtn);
