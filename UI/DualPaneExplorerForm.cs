@@ -10,12 +10,6 @@ namespace Explorer2.UI;
 
 internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
 {
-    private readonly record struct BreadcrumbSegment(
-        string Label,
-        string TargetPath,
-        Rectangle LabelBounds,
-        Rectangle ChevronBounds);
-
     private readonly record struct TitleTabHitBox(
         TabbedExplorerPane Pane,
         ExplorerTabInstance Tab,
@@ -31,9 +25,13 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
     private readonly SplitContainer _filesSplit;
     private readonly PreviewPaneControl _previewPane;
 
-    private readonly Panel _breadcrumbView;
-    private readonly TextBox _addressTextBox;
-    private readonly TextBox _searchTextBox;
+    // The window's address + search row (follows the selected pane; hidden in split mode) and
+    // each split pane's own
+    private readonly AddressSearchRow _topRow;
+    private readonly AddressSearchRow _leftRow;
+    private readonly AddressSearchRow _rightRow;
+    private readonly Panel _topNavRow;
+    private readonly Panel _topNavDivider;
     private readonly Panel _statusBarPanel;
     private readonly FunctionKeyBar _functionKeyBar;
     private int _statusLeftContentRight;
@@ -80,19 +78,6 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
     private Point _tabMouseDownLocation;
     private bool _isDraggingTab;
 
-    private readonly List<BreadcrumbSegment> _breadcrumbs = new();
-    private Rectangle _rootIconBounds;
-    private Rectangle _rootChevronBounds;
-    private Rectangle _historyChevronBounds;
-    private bool _hoveredHistoryChevron;
-    private bool _hoveredRootIcon;
-    private bool _hoveredRootChevron;
-    private int _hoveredBreadcrumbIndex = -1;
-    private int _hoveredChevronIndex = -1;
-    private bool _isEditingAddress;
-    private string _searchPlaceholder = "Search Home";
-    private bool _isSearchPlaceholderActive = true;
-    private readonly System.Windows.Forms.Timer _searchTypingTimer;
     private readonly Control _searchOptionsBtn;
     private readonly Control _closeSearchBtn;
 
@@ -184,13 +169,9 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         // =====================================================================
         // ROW 1: Back, Forward, Up, Refresh + Breadcrumb Address Bar + Search Box
         // =====================================================================
-        Panel navAddressSearchRow = new()
-        {
-            Dock = DockStyle.Top,
-            Height = 46,
-            BackColor = _surfaceBg,
-            Padding = new Padding(8, 7, 10, 7)
-        };
+        _topRow = new AddressSearchRow(this, () => _selectedPane, () => { },
+            height: 46, padding: new Padding(8, 7, 10, 7), maxSearchWidth: 256);
+        _topNavRow = _topRow.Root;
 
         FlowLayoutPanel navButtons = new()
         {
@@ -214,209 +195,9 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
             _selectedPane?.ActiveTab?.RefreshView());
 
         navButtons.Controls.AddRange([backBtn, forwardBtn, upBtn, refreshBtn]);
+        _topNavRow.Controls.Add(navButtons);
 
-        Panel searchOuter = new()
-        {
-            Dock = DockStyle.Right,
-            Width = 256,
-            Padding = new Padding(8, 0, 0, 0),
-            BackColor = _surfaceBg
-        };
-
-        RoundedBoxPanel searchFrame = new(_controlBg, _borderColor)
-        {
-            Dock = DockStyle.Fill,
-            Padding = new Padding(10, 6, 30, 4)
-        };
-
-        Control searchIconBtn = new DoubleBufferedControl
-        {
-            Size = new Size(26, 26),
-            Dock = DockStyle.Right,
-            Cursor = Cursors.Hand,
-            BackColor = _controlBg
-        };
-        searchIconBtn.Paint += (_, e) =>
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            DrawSearchMagnifierIcon(e.Graphics, searchIconBtn.ClientRectangle, _mutedTextColor);
-        };
-        searchIconBtn.Click += (_, _) => RunSearchFromBox();
-
-        _searchTextBox = new TextBox
-        {
-            Dock = DockStyle.Fill,
-            BorderStyle = BorderStyle.None,
-            BackColor = _controlBg,
-            ForeColor = _mutedTextColor,
-            Font = _addressFont,
-            Text = _searchPlaceholder
-        };
-        _searchTextBox.GotFocus += (_, _) =>
-        {
-            if (_isSearchPlaceholderActive)
-            {
-                _isSearchPlaceholderActive = false;
-                _searchTextBox.Text = string.Empty;
-                _searchTextBox.ForeColor = _textColor;
-            }
-        };
-        _searchTextBox.LostFocus += (_, _) =>
-        {
-            if (string.IsNullOrWhiteSpace(_searchTextBox.Text))
-            {
-                _isSearchPlaceholderActive = true;
-                _searchTextBox.ForeColor = _mutedTextColor;
-                _searchTextBox.Text = _searchPlaceholder;
-            }
-        };
-        // Search as you type, like File Explorer: each edit (re)runs the search after a short pause;
-        // emptying the box returns to the folder.
-        _searchTypingTimer = new System.Windows.Forms.Timer { Interval = 450 };
-        _searchTypingTimer.Tick += (_, _) =>
-        {
-            _searchTypingTimer.Stop();
-            RunSearchFromBox();
-        };
-        _searchTextBox.TextChanged += (_, _) =>
-        {
-            if (_searchTextBox.Focused && !_isSearchPlaceholderActive)
-            {
-                _searchTypingTimer.Stop();
-                _searchTypingTimer.Start();
-            }
-        };
-        _searchTextBox.KeyDown += (_, e) =>
-        {
-            if (e.KeyCode == Keys.Enter)
-            {
-                e.SuppressKeyPress = true;
-                e.Handled = true;
-                _searchTypingTimer.Stop();
-                RunSearchFromBox();
-            }
-            else if (e.KeyCode == Keys.Escape)
-            {
-                e.SuppressKeyPress = true;
-                e.Handled = true;
-                _searchTypingTimer.Stop();
-                _searchTextBox.Text = string.Empty;
-                _searchTypingTimer.Stop();
-                _selectedPane?.ActiveTab?.ExecuteSearch(null);
-                _selectedPane?.ActiveTab?.HostPanel.Focus();
-            }
-        };
-
-        // Clear (X) button: shown while the box holds a typed query
-        Control searchClearBtn = new DoubleBufferedControl
-        {
-            Size = new Size(22, 26),
-            Dock = DockStyle.Right,
-            Cursor = Cursors.Hand,
-            BackColor = _controlBg,
-            Visible = false
-        };
-        bool clearHovered = false;
-        searchClearBtn.MouseEnter += (_, _) => { clearHovered = true; searchClearBtn.Invalidate(); };
-        searchClearBtn.MouseLeave += (_, _) => { clearHovered = false; searchClearBtn.Invalidate(); };
-        searchClearBtn.Paint += (_, e) =>
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            Rectangle r = searchClearBtn.ClientRectangle;
-            if (clearHovered)
-            {
-                using SolidBrush hover = new(_controlHoverBg);
-                e.Graphics.FillEllipse(hover, r.X + (r.Width - 18) / 2, r.Y + (r.Height - 18) / 2, 18, 18);
-            }
-
-            using Pen pen = new(clearHovered ? _textColor : _mutedTextColor, 1.4f);
-            float cx = r.X + r.Width / 2f;
-            float cy = r.Y + r.Height / 2f;
-            const float h = 4f;
-            e.Graphics.DrawLine(pen, cx - h, cy - h, cx + h, cy + h);
-            e.Graphics.DrawLine(pen, cx - h, cy + h, cx + h, cy - h);
-        };
-        searchClearBtn.Click += (_, _) =>
-        {
-            _isSearchPlaceholderActive = false;
-            _searchTextBox.Text = string.Empty;
-            _searchTypingTimer.Stop();
-            _searchTextBox.ForeColor = _textColor;
-            _selectedPane?.ActiveTab?.ExecuteSearch(null);
-            _searchTextBox.Focus();
-        };
-        _toolTip.SetToolTip(searchClearBtn, "Clear search (Esc)");
-        _searchTextBox.TextChanged += (_, _) =>
-            searchClearBtn.Visible = !_isSearchPlaceholderActive && _searchTextBox.Text.Length > 0;
-
-        searchFrame.Controls.Add(_searchTextBox);
-        searchFrame.Controls.Add(searchClearBtn);
-        searchFrame.Controls.Add(searchIconBtn);
-        searchOuter.Controls.Add(searchFrame);
-
-        RoundedBoxPanel addressFrame = new(_controlBg, _borderColor)
-        {
-            Dock = DockStyle.Fill,
-            Padding = new Padding(2, 2, 2, 2)
-        };
-
-        _addressTextBox = new TextBox
-        {
-            Dock = DockStyle.Fill,
-            BorderStyle = BorderStyle.None,
-            BackColor = _controlBg,
-            ForeColor = _textColor,
-            Font = _addressFont,
-            Visible = false
-        };
-        _addressTextBox.KeyDown += OnAddressTextBoxKeyDown;
-        _addressTextBox.LostFocus += (_, _) => ExitAddressEditMode();
-
-        _breadcrumbView = new DoubleBufferedPanel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = _controlBg,
-            Cursor = Cursors.IBeam
-        };
-        _breadcrumbView.Paint += OnBreadcrumbPaint;
-        _breadcrumbView.MouseMove += OnBreadcrumbMouseMove;
-        _breadcrumbView.MouseLeave += (_, _) =>
-        {
-            if (_hoveredBreadcrumbIndex != -1 || _hoveredHistoryChevron)
-            {
-                _hoveredBreadcrumbIndex = -1;
-                _hoveredHistoryChevron = false;
-                _breadcrumbView.Invalidate();
-            }
-        };
-        _breadcrumbView.MouseDown += OnBreadcrumbMouseDown;
-        _breadcrumbView.MouseUp += OnBreadcrumbMouseUp;
-        _breadcrumbView.Resize += (_, _) =>
-        {
-            RebuildBreadcrumbs(_selectedPane?.ActiveTab);
-            _breadcrumbView.Invalidate();
-        };
-
-        Panel textBoxHost = new()
-        {
-            Dock = DockStyle.Fill,
-            BackColor = _controlBg,
-            Padding = new Padding(8, 4, 8, 2),
-            Visible = false
-        };
-        textBoxHost.Controls.Add(_addressTextBox);
-        _addressTextBox.Tag = textBoxHost;
-
-        addressFrame.Controls.Add(_breadcrumbView);
-        addressFrame.Controls.Add(textBoxHost);
-
-        navAddressSearchRow.Controls.Add(addressFrame);
-        navAddressSearchRow.Controls.Add(searchOuter);
-        _addressFrame = addressFrame;
-        _searchFrame = searchFrame;
-        navAddressSearchRow.Controls.Add(navButtons);
-
-        Panel navDivider = new()
+        _topNavDivider = new Panel
         {
             Dock = DockStyle.Top,
             Height = 1,
@@ -605,8 +386,10 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         _leftFilesPane = new TabbedExplorerPane("LEFT PANE", _isDarkMode);
         _rightFilesPane = new TabbedExplorerPane("RIGHT PANE", _isDarkMode);
 
-        AddPaneActionStrip(_leftFilesPane);
-        AddPaneActionStrip(_rightFilesPane);
+        _leftRow = CreatePaneAddressRow(_leftFilesPane);
+        _rightRow = CreatePaneAddressRow(_rightFilesPane);
+        AddPaneActionStrip(_leftFilesPane, _leftRow);
+        AddPaneActionStrip(_rightFilesPane, _rightRow);
 
         _leftFilesPane.PaneSelected += pane => SetSelectedPane(pane);
         _rightFilesPane.PaneSelected += pane => SetSelectedPane(pane);
@@ -651,8 +434,8 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         Controls.Add(_statusBarPanel);
         Controls.Add(commandBottomBorder);
         Controls.Add(commandBarRow);
-        Controls.Add(navDivider);
-        Controls.Add(navAddressSearchRow);
+        Controls.Add(_topNavDivider);
+        Controls.Add(_topNavRow);
         Controls.Add(_titleTabBar);
 
         _selectedPane = _leftFilesPane;
@@ -702,8 +485,11 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
     }
 
     private Bunny.BunnyCompanion? _bunny;
-    private Control? _addressFrame;
-    private Control? _searchFrame;
+
+    /// <summary>The address + search row in use: the selected pane's own in split mode, else the window's.</summary>
+    private AddressSearchRow ActiveRow => _isSplitEnabled ? RowFor(_selectedPane) : _topRow;
+
+    private AddressSearchRow RowFor(TabbedExplorerPane pane) => pane == _rightFilesPane ? _rightRow : _leftRow;
 
     /// <summary>Where the bunny can go, in screen coordinates: address bar, search box, tabs, status bar, resize bars.</summary>
     internal Bunny.BunnyHabitat GetBunnyHabitat()
@@ -735,7 +521,10 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         }
 
         bars.Sort();
-        return new Bunny.BunnyHabitat(Bounds, OnScreen(_addressFrame), OnScreen(_searchFrame), tabs, OnScreen(_statusBarPanel), bars);
+
+        // In split mode it lives on the left pane's address bar (it stays put when the other pane is selected)
+        AddressSearchRow home = _isSplitEnabled ? _leftRow : _topRow;
+        return new Bunny.BunnyHabitat(Bounds, OnScreen(home.AddressFrame), OnScreen(home.SearchFrame), tabs, OnScreen(_statusBarPanel), bars);
     }
 
     /// <summary>Shows or removes the bunny on this window's edge (Preferences > Bunny Companion).</summary>
@@ -1900,6 +1689,7 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         }
 
         _titleTabBar.Invalidate();
+        RowFor(pane).Sync(tab);
         if (pane == _selectedPane)
         {
             SyncTopAndBottomBarsWithActiveTab(tab);
@@ -1913,32 +1703,8 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
             return;
         }
 
-        if (!_isEditingAddress)
-        {
-            _addressTextBox.Text = tab.DisplayPath;
-            RebuildBreadcrumbs(tab);
-            _breadcrumbView.Invalidate();
-        }
-
-        // The search box follows the active tab: its query while it shows results, else the placeholder.
-        _searchPlaceholder = tab.IsShowingSearch ? "Search" : $"Search {tab.Title}";
-        if (!_searchTextBox.Focused)
-        {
-            if (tab.IsShowingSearch && !string.IsNullOrEmpty(tab.SearchQuery))
-            {
-                _isSearchPlaceholderActive = false;
-                _searchTextBox.ForeColor = _textColor;
-                _searchTextBox.Text = tab.SearchQuery;
-            }
-            else
-            {
-                _isSearchPlaceholderActive = true;
-                _searchTextBox.ForeColor = _mutedTextColor;
-                _searchTextBox.Text = _searchPlaceholder;
-            }
-
-            _searchTextBox.SelectionStart = 0;
-        }
+        // The window's address and search box follow the selected pane's active tab
+        _topRow.Sync(tab);
 
         _searchOptionsBtn.Visible = tab.IsShowingSearch;
         _closeSearchBtn.Visible = tab.IsShowingSearch;
@@ -1977,498 +1743,6 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         {
             _previewPane.UpdatePreview(activeTab.GetFirstSelectedItemPath());
         }
-    }
-
-    // =====================================================================
-    // Breadcrumb Address Bar Rendering & Interaction (Matching Native Explorer)
-    // =====================================================================
-    private void RebuildBreadcrumbs(ExplorerTabInstance? tab)
-    {
-        _breadcrumbs.Clear();
-        _hoveredRootIcon = false;
-        _hoveredRootChevron = false;
-        _hoveredBreadcrumbIndex = -1;
-        _hoveredChevronIndex = -1;
-
-        if (tab is null)
-        {
-            return;
-        }
-
-        List<(string Label, string Target)> rawParts = new();
-        string path = tab.DisplayPath;
-
-        if (string.IsNullOrWhiteSpace(path) ||
-            path.Equals(ExplorerDetector.HomeShellGuid, StringComparison.OrdinalIgnoreCase) ||
-            path.Equals("Home", StringComparison.OrdinalIgnoreCase))
-        {
-            rawParts.Add(("Home", ExplorerDetector.HomeShellGuid));
-        }
-        else if (path.Equals("::{20D04FE0-3AEA-1069-A2D8-08002B30309D}", StringComparison.OrdinalIgnoreCase) ||
-                 path.Equals("This PC", StringComparison.OrdinalIgnoreCase))
-        {
-            rawParts.Add(("This PC", "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}"));
-        }
-        else if (path.Contains(Path.DirectorySeparatorChar) || (path.Length >= 2 && path[1] == ':'))
-        {
-            rawParts.Add(("This PC", "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}"));
-
-            string[] parts = path.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
-            string running = string.Empty;
-            for (int i = 0; i < parts.Length; i++)
-            {
-                running = i == 0 ? parts[0] + Path.DirectorySeparatorChar : Path.Combine(running, parts[i]);
-                rawParts.Add((parts[i], running));
-            }
-        }
-        else
-        {
-            rawParts.Add((tab.Title, tab.ParsingPath));
-        }
-
-        int maxSegments = 6;
-        if (rawParts.Count > maxSegments)
-        {
-            rawParts = rawParts.Skip(rawParts.Count - maxSegments).ToList();
-        }
-
-        int height = Math.Max(22, _breadcrumbView.Height - 4);
-        int topY = (_breadcrumbView.Height - height) / 2;
-
-        _rootIconBounds = new Rectangle(6, topY, 24, height);
-        _rootChevronBounds = new Rectangle(30, topY, 16, height);
-        _historyChevronBounds = new Rectangle(_breadcrumbView.Width - 30, topY, 26, height);
-
-        int currentX = _rootChevronBounds.Right + 2;
-        foreach ((string label, string target) in rawParts)
-        {
-            Size textSize = TextRenderer.MeasureText(label, _addressFont);
-            int segWidth = Math.Min(180, textSize.Width + 14);
-            Rectangle labelRect = new(currentX, topY, segWidth, height);
-            Rectangle chevRect = new(labelRect.Right, topY, 16, height);
-            _breadcrumbs.Add(new BreadcrumbSegment(label, target, labelRect, chevRect));
-            currentX = chevRect.Right + 2;
-        }
-    }
-
-    private void OnBreadcrumbPaint(object? sender, PaintEventArgs e)
-    {
-        Graphics g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-
-        if (_hoveredRootIcon)
-        {
-            using GraphicsPath p = IconFactory.CreateRoundedRect(_rootIconBounds, 4);
-            using SolidBrush b = new(_controlHoverBg);
-            g.FillPath(b, p);
-        }
-
-        ExplorerTabInstance? tab = _selectedPane?.ActiveTab;
-        if (tab?.TabIcon is not null)
-        {
-            int iconY = (_breadcrumbView.Height - 16) / 2;
-            g.DrawImage(tab.TabIcon, new Rectangle(10, iconY, 16, 16));
-        }
-
-        if (_hoveredRootChevron)
-        {
-            using GraphicsPath p = IconFactory.CreateRoundedRect(_rootChevronBounds, 4);
-            using SolidBrush b = new(_controlHoverBg);
-            g.FillPath(b, p);
-        }
-
-        DrawRightChevron(g, _rootChevronBounds, _mutedTextColor);
-
-        for (int i = 0; i < _breadcrumbs.Count; i++)
-        {
-            BreadcrumbSegment seg = _breadcrumbs[i];
-
-            if (i == _hoveredBreadcrumbIndex)
-            {
-                using GraphicsPath hoverPath = IconFactory.CreateRoundedRect(seg.LabelBounds, 4);
-                using SolidBrush hoverBrush = new(_controlHoverBg);
-                g.FillPath(hoverBrush, hoverPath);
-            }
-
-            TextRenderer.DrawText(
-                g,
-                seg.Label,
-                _addressFont,
-                seg.LabelBounds,
-                _textColor,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-
-            if (i == _hoveredChevronIndex)
-            {
-                using GraphicsPath chevHoverPath = IconFactory.CreateRoundedRect(seg.ChevronBounds, 4);
-                using SolidBrush chevHoverBrush = new(_controlHoverBg);
-                g.FillPath(chevHoverBrush, chevHoverPath);
-            }
-
-            DrawRightChevron(g, seg.ChevronBounds, _mutedTextColor);
-        }
-
-        // Recent folders (like File Explorer's address bar arrow)
-        if (_historyChevronBounds.Width > 0)
-        {
-            using (SolidBrush cover = new(_breadcrumbView.BackColor))
-            {
-                g.FillRectangle(cover, Rectangle.FromLTRB(_historyChevronBounds.Left - 6, 0, _breadcrumbView.Width, _breadcrumbView.Height));
-            }
-
-            if (_hoveredHistoryChevron)
-            {
-                using GraphicsPath p = IconFactory.CreateRoundedRect(_historyChevronBounds, 4);
-                using SolidBrush b = new(_controlHoverBg);
-                g.FillPath(b, p);
-            }
-
-            DrawDownChevron(g, _historyChevronBounds, _mutedTextColor);
-        }
-    }
-
-    /// <summary>The address bar's arrow: recently opened folders, newest first.</summary>
-    private void ShowFolderHistoryDropdown()
-    {
-        ContextMenuStrip menu = Win11MenuRenderer.CreateMenu(_isDarkMode, _uiFont);
-        foreach (Core.FolderHistoryEntry entry in Core.FolderHistory.Entries)
-        {
-            string target = entry.Path;
-            string text = target.StartsWith("::", StringComparison.Ordinal) || target.StartsWith("shell:", StringComparison.OrdinalIgnoreCase)
-                ? entry.Name
-                : target;
-            menu.Items.Add(Win11MenuRenderer.CreateMenuItem(text, _isDarkMode, (_, _) =>
-                _selectedPane?.ActiveTab?.NavigateToPath(target)));
-        }
-
-        if (menu.Items.Count == 0)
-        {
-            ToolStripMenuItem empty = Win11MenuRenderer.CreateMenuItem("(No recent folders)", _isDarkMode);
-            empty.Enabled = false;
-            menu.Items.Add(empty);
-        }
-        else
-        {
-            menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(Win11MenuRenderer.CreateMenuItem("Clear history", _isDarkMode, (_, _) => Core.FolderHistory.Clear()));
-        }
-
-        // As wide as the address bar, like File Explorer's list
-        menu.MinimumSize = new Size(_breadcrumbView.Width, 0);
-        menu.Show(_breadcrumbView, new Point(0, _breadcrumbView.Height + 2));
-    }
-
-    private void OnBreadcrumbMouseMove(object? sender, MouseEventArgs e)
-    {
-        bool newRootIcon = _rootIconBounds.Contains(e.Location);
-        bool newRootChev = !newRootIcon && _rootChevronBounds.Contains(e.Location);
-        bool newHistory = _historyChevronBounds.Contains(e.Location);
-        int hoveredLabel = -1;
-        int hoveredChev = -1;
-
-        if (newHistory != _hoveredHistoryChevron)
-        {
-            _hoveredHistoryChevron = newHistory;
-            _breadcrumbView.Invalidate();
-        }
-
-        if (newHistory)
-        {
-            _breadcrumbView.Cursor = Cursors.Hand;
-            if (_hoveredBreadcrumbIndex != -1 || _hoveredChevronIndex != -1 || _hoveredRootIcon || _hoveredRootChevron)
-            {
-                _hoveredBreadcrumbIndex = -1;
-                _hoveredChevronIndex = -1;
-                _hoveredRootIcon = false;
-                _hoveredRootChevron = false;
-                _breadcrumbView.Invalidate();
-            }
-
-            return;
-        }
-
-        if (!newRootIcon && !newRootChev)
-        {
-            for (int i = 0; i < _breadcrumbs.Count; i++)
-            {
-                if (_breadcrumbs[i].LabelBounds.Contains(e.Location))
-                {
-                    hoveredLabel = i;
-                    break;
-                }
-
-                if (_breadcrumbs[i].ChevronBounds.Contains(e.Location))
-                {
-                    hoveredChev = i;
-                    break;
-                }
-            }
-        }
-
-        _breadcrumbView.Cursor = (newRootIcon || newRootChev || hoveredLabel >= 0 || hoveredChev >= 0)
-            ? Cursors.Hand
-            : Cursors.IBeam;
-
-        if (newRootIcon != _hoveredRootIcon ||
-            newRootChev != _hoveredRootChevron ||
-            hoveredLabel != _hoveredBreadcrumbIndex ||
-            hoveredChev != _hoveredChevronIndex)
-        {
-            _hoveredRootIcon = newRootIcon;
-            _hoveredRootChevron = newRootChev;
-            _hoveredBreadcrumbIndex = hoveredLabel;
-            _hoveredChevronIndex = hoveredChev;
-            _breadcrumbView.Invalidate();
-        }
-    }
-
-    /// <summary>File Explorer's address bar menu; on a folder segment it also opens that folder in a new tab.</summary>
-    private void OnBreadcrumbMouseUp(object? sender, MouseEventArgs e)
-    {
-        if (e.Button != MouseButtons.Right)
-        {
-            return;
-        }
-
-        BreadcrumbSegment? segment = null;
-        foreach (BreadcrumbSegment s in _breadcrumbs)
-        {
-            if (s.LabelBounds.Contains(e.Location))
-            {
-                segment = s;
-                break;
-            }
-        }
-
-        ContextMenuStrip menu = Win11MenuRenderer.CreateMenu(_isDarkMode, _uiFont);
-        if (segment is { } seg)
-        {
-            menu.Items.Add(Win11MenuRenderer.CreateMenuItem("Open in new tab", _isDarkMode,
-                (_, _) => _selectedPane?.AddNewTab(seg.TargetPath, activate: true)));
-            menu.Items.Add(new ToolStripSeparator());
-        }
-
-        string address = segment is { } target && !target.TargetPath.StartsWith("::", StringComparison.Ordinal)
-            ? target.TargetPath
-            : segment?.Label ?? _selectedPane?.ActiveTab?.DisplayPath ?? string.Empty;
-        ToolStripMenuItem copy = Win11MenuRenderer.CreateMenuItem("Copy address as text", _isDarkMode, (_, _) =>
-        {
-            try
-            {
-                Clipboard.SetText(address);
-            }
-            catch (ExternalException)
-            {
-                // The clipboard is held by another program
-            }
-        });
-        copy.Enabled = address.Length > 0;
-        menu.Items.Add(copy);
-        menu.Items.Add(Win11MenuRenderer.CreateMenuItem("Edit address", _isDarkMode, (_, _) => EnterAddressEditMode()));
-        ToolStripMenuItem deleteHistory = Win11MenuRenderer.CreateMenuItem("Delete history", _isDarkMode, (_, _) => Core.FolderHistory.Clear());
-        deleteHistory.Enabled = Core.FolderHistory.Entries.Count > 0;
-        menu.Items.Add(deleteHistory);
-        menu.Show(_breadcrumbView.PointToScreen(e.Location));
-    }
-
-    private void OnBreadcrumbMouseDown(object? sender, MouseEventArgs e)
-    {
-        if (e.Button != MouseButtons.Left)
-        {
-            return;
-        }
-
-        // Pressing the first breadcrumb icon brings the proper full path and selects it
-        if (_rootIconBounds.Contains(e.Location))
-        {
-            EnterAddressEditMode();
-            return;
-        }
-
-        if (_rootChevronBounds.Contains(e.Location))
-        {
-            ShowBreadcrumbRootDropdown(_rootChevronBounds);
-            return;
-        }
-
-        if (_historyChevronBounds.Contains(e.Location))
-        {
-            ShowFolderHistoryDropdown();
-            return;
-        }
-
-        for (int i = 0; i < _breadcrumbs.Count; i++)
-        {
-            if (_breadcrumbs[i].LabelBounds.Contains(e.Location))
-            {
-                _selectedPane?.ActiveTab?.NavigateToPath(_breadcrumbs[i].TargetPath);
-                return;
-            }
-
-            if (_breadcrumbs[i].ChevronBounds.Contains(e.Location))
-            {
-                ShowBreadcrumbSubfolderDropdown(_breadcrumbs[i].TargetPath, _breadcrumbs[i].ChevronBounds);
-                return;
-            }
-        }
-
-        EnterAddressEditMode();
-    }
-
-    private void ShowBreadcrumbRootDropdown(Rectangle anchorRect)
-    {
-        ContextMenuStrip menu = Win11MenuRenderer.CreateMenu(_isDarkMode, _uiFont);
-        menu.Items.Add(Win11MenuRenderer.CreateMenuItem("Home", _isDarkMode, (_, _) =>
-            _selectedPane?.ActiveTab?.NavigateToPath(ExplorerDetector.HomeShellGuid)));
-        menu.Items.Add(Win11MenuRenderer.CreateMenuItem("This PC", _isDarkMode, (_, _) =>
-            _selectedPane?.ActiveTab?.NavigateToPath("::{20D04FE0-3AEA-1069-A2D8-08002B30309D}")));
-        menu.Items.Add(Win11MenuRenderer.CreateMenuItem("Desktop", _isDarkMode, (_, _) =>
-            _selectedPane?.ActiveTab?.NavigateToPath(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory))));
-        menu.Items.Add(Win11MenuRenderer.CreateMenuItem("Documents", _isDarkMode, (_, _) =>
-            _selectedPane?.ActiveTab?.NavigateToPath(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments))));
-        menu.Items.Add(Win11MenuRenderer.CreateMenuItem("Downloads", _isDarkMode, (_, _) =>
-            _selectedPane?.ActiveTab?.NavigateToPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"))));
-        menu.Items.Add(Win11MenuRenderer.CreateMenuItem("Recycle Bin", _isDarkMode, (_, _) =>
-            _selectedPane?.ActiveTab?.NavigateToPath("::{645FF040-5081-101B-9F08-00AA002F954E}")));
-
-        menu.Show(_breadcrumbView, new Point(anchorRect.Left, anchorRect.Bottom + 2));
-    }
-
-    private void ShowBreadcrumbSubfolderDropdown(string folderPath, Rectangle anchorRect)
-    {
-        ContextMenuStrip menu = Win11MenuRenderer.CreateMenu(_isDarkMode, _uiFont);
-
-        if (folderPath.Equals("::{20D04FE0-3AEA-1069-A2D8-08002B30309D}", StringComparison.OrdinalIgnoreCase))
-        {
-            foreach (DriveInfo drive in DriveInfo.GetDrives())
-            {
-                try
-                {
-                    if (!drive.IsReady) continue;
-                    string label = string.IsNullOrWhiteSpace(drive.VolumeLabel)
-                        ? $"Local Disk ({drive.Name.TrimEnd('\\')})"
-                        : $"{drive.VolumeLabel} ({drive.Name.TrimEnd('\\')})";
-                    string target = drive.RootDirectory.FullName;
-                    menu.Items.Add(Win11MenuRenderer.CreateMenuItem(label, _isDarkMode, (_, _) =>
-                        _selectedPane?.ActiveTab?.NavigateToPath(target)));
-                }
-                catch
-                {
-                    // Ignore inaccessible drives
-                }
-            }
-        }
-        else if (Directory.Exists(folderPath))
-        {
-            try
-            {
-                int added = 0;
-                foreach (DirectoryInfo dir in new DirectoryInfo(folderPath).EnumerateDirectories())
-                {
-                    if ((dir.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0)
-                    {
-                        continue;
-                    }
-
-                    string target = dir.FullName;
-                    menu.Items.Add(Win11MenuRenderer.CreateMenuItem(dir.Name, _isDarkMode, (_, _) =>
-                        _selectedPane?.ActiveTab?.NavigateToPath(target)));
-
-                    added++;
-                    if (added >= 40)
-                    {
-                        break;
-                    }
-                }
-            }
-            catch
-            {
-                // Ignore access denied
-            }
-        }
-
-        if (menu.Items.Count == 0)
-        {
-            ToolStripMenuItem empty = Win11MenuRenderer.CreateMenuItem("(No subfolders)", _isDarkMode);
-            empty.Enabled = false;
-            menu.Items.Add(empty);
-        }
-
-        menu.Show(_breadcrumbView, new Point(anchorRect.Left, anchorRect.Bottom + 2));
-    }
-
-    private void EnterAddressEditMode()
-    {
-        if (_isEditingAddress)
-        {
-            return;
-        }
-
-        _isEditingAddress = true;
-        _addressTextBox.Text = _selectedPane?.ActiveTab?.DisplayPath ?? string.Empty;
-        _breadcrumbView.Visible = false;
-        if (_addressTextBox.Tag is Control host)
-        {
-            host.Visible = true;
-        }
-        _addressTextBox.Visible = true;
-        _addressTextBox.Focus();
-        _addressTextBox.SelectAll();
-    }
-
-    private void ExitAddressEditMode()
-    {
-        if (!_isEditingAddress)
-        {
-            return;
-        }
-
-        _isEditingAddress = false;
-        _addressTextBox.Visible = false;
-        if (_addressTextBox.Tag is Control host)
-        {
-            host.Visible = false;
-        }
-        _breadcrumbView.Visible = true;
-        RebuildBreadcrumbs(_selectedPane?.ActiveTab);
-        _breadcrumbView.Invalidate();
-    }
-
-    private void OnAddressTextBoxKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.KeyCode == Keys.Enter)
-        {
-            e.SuppressKeyPress = true;
-            e.Handled = true;
-
-            string input = _addressTextBox.Text;
-            ExitAddressEditMode();
-
-            ExplorerTabInstance? activeTab = _selectedPane?.ActiveTab;
-            if (activeTab is not null)
-            {
-                activeTab.NavigateToPath(input);
-                activeTab.HostPanel.Focus();
-            }
-        }
-        else if (e.KeyCode == Keys.Escape)
-        {
-            e.SuppressKeyPress = true;
-            e.Handled = true;
-            ExitAddressEditMode();
-            _selectedPane?.ActiveTab?.HostPanel.Focus();
-        }
-    }
-
-    private void RunSearchFromBox()
-    {
-        if (_isSearchPlaceholderActive)
-        {
-            return;
-        }
-
-        string query = _searchTextBox.Text.Trim();
-        _selectedPane?.ActiveTab?.ExecuteSearch(query);
     }
 
     // =====================================================================
@@ -3076,9 +2350,7 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
     // =====================================================================
     private void CloseActiveSearch()
     {
-        _searchTypingTimer.Stop();
-        _searchTextBox.Text = string.Empty;
-        _searchTypingTimer.Stop();
+        ActiveRow.ClearSearchText();
         _selectedPane?.ActiveTab?.ExecuteSearch(null);
         _selectedPane?.ActiveTab?.FocusFileListView();
     }
@@ -3098,30 +2370,8 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
     /// same property (as File Explorer does), and runs the search. With <paramref name="run"/> false
     /// the text is only inserted for the user to complete (e.g. "name:").
     /// </summary>
-    private void ApplySearchFilter(string property, string? value, bool run = true)
-    {
-        string current = _isSearchPlaceholderActive ? string.Empty : _searchTextBox.Text;
-        string pattern = $@"(?i)(^|\s){System.Text.RegularExpressions.Regex.Escape(property)}:(""[^""]*""|\S*)";
-        string cleaned = System.Text.RegularExpressions.Regex.Replace(current, pattern, string.Empty).Trim();
-        string token = value is null ? $"{property}:" : $"{property}:{value}";
-        string updated = string.IsNullOrEmpty(cleaned) ? token : $"{cleaned} {token}";
-
-        _isSearchPlaceholderActive = false;
-        _searchTextBox.ForeColor = _textColor;
-        _searchTextBox.Text = updated;
-        _searchTypingTimer.Stop();
-
-        if (run)
-        {
-            RunSearchFromBox();
-        }
-        else
-        {
-            _searchTextBox.Focus();
-            _searchTextBox.SelectionStart = _searchTextBox.Text.Length;
-            _searchTypingTimer.Stop();
-        }
-    }
+    private void ApplySearchFilter(string property, string? value, bool run = true) =>
+        ActiveRow.ApplySearchFilter(property, value, run);
 
     private void ShowSearchOptionsMenu(Control anchor)
     {
@@ -3228,7 +2478,7 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
             string? folder = Path.GetDirectoryName(selected[0]);
             if (!string.IsNullOrEmpty(folder))
             {
-                _searchTextBox.Text = string.Empty;
+                ActiveRow.ClearSearchText();
                 tab.NavigateToPath(folder);
                 tab.SelectItemByNameWhenReady(Path.GetFileName(selected[0]));
             }
@@ -3745,12 +2995,9 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
 
         if (m.Msg is NativeMethods.WM_LBUTTONDOWN or NativeMethods.WM_RBUTTONDOWN or NativeMethods.WM_MBUTTONDOWN)
         {
-            if (_isEditingAddress &&
-                m.HWnd != _addressTextBox.Handle &&
-                !NativeMethods.IsChild(_breadcrumbView.Parent?.Handle ?? IntPtr.Zero, m.HWnd))
-            {
-                ExitAddressEditMode();
-            }
+            _topRow.OnMouseDownAnywhere(m.HWnd);
+            _leftRow.OnMouseDownAnywhere(m.HWnd);
+            _rightRow.OnMouseDownAnywhere(m.HWnd);
 
             TabbedExplorerPane? clickedPane = null;
             if (_leftFilesPane.IsHandleCreated &&
@@ -3836,15 +3083,14 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
             if ((modifiers == Keys.Control && keyCode == Keys.L) ||
                 (modifiers == Keys.None && keyCode == Keys.F4))
             {
-                EnterAddressEditMode();
+                ActiveRow.EnterAddressEditMode();
                 return true;
             }
 
             if ((modifiers == Keys.Control && keyCode == Keys.F) ||
                 (modifiers == Keys.None && keyCode == Keys.F3))
             {
-                _searchTextBox.Focus();
-                _searchTextBox.SelectAll();
+                ActiveRow.FocusSearch();
                 return true;
             }
 
@@ -3961,7 +3207,7 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
 
         if (keyCode == Keys.D)
         {
-            EnterAddressEditMode();
+            ActiveRow.EnterAddressEditMode();
             return true;
         }
 
@@ -3991,8 +3237,7 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
 
     private bool IsTextEditControlFocused(IntPtr hwnd)
     {
-        if (_addressTextBox.Focused || _searchTextBox.Focused ||
-            hwnd == _addressTextBox.Handle || hwnd == _searchTextBox.Handle)
+        if (_topRow.OwnsTextFocus(hwnd) || _leftRow.OwnsTextFocus(hwnd) || _rightRow.OwnsTextFocus(hwnd))
         {
             return true;
         }

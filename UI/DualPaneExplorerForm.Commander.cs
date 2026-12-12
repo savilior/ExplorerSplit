@@ -20,20 +20,34 @@ internal sealed partial class DualPaneExplorerForm
         LayoutFunctionKeyBar();
         _leftFilesPane.ShowActionStrip(_isSplitEnabled);
         _rightFilesPane.ShowActionStrip(_isSplitEnabled);
+
+        // In split mode each pane has its own address, search and navigation buttons
+        _topNavRow.Visible = !_isSplitEnabled;
+        _topNavDivider.Visible = !_isSplitEnabled;
+        if (_isSplitEnabled && _topRow.IsEditingAddress)
+        {
+            _topRow.ExitAddressEditMode();
+        }
     }
 
-    /// <summary>Height of a pane's action strip: the height of the file list's column header row.</summary>
-    private const int PaneActionStripHeight = 25;
+    /// <summary>Height of a pane's action strip.</summary>
+    private const int PaneActionStripHeight = 30;
+
+    /// <summary>A split pane's own address bar and search box (acting on that pane only).</summary>
+    private AddressSearchRow CreatePaneAddressRow(TabbedExplorerPane pane) =>
+        new(this, () => pane, () => SetSelectedPane(pane, moveTreeHighlight: false),
+            height: 38, padding: new Padding(6, 5, 6, 5), maxSearchWidth: 220);
 
     /// <summary>
-    /// The strip above a pane's file list in split mode: Up, Cut, Copy, Paste, Rename, Share and
-    /// Delete for that pane
+    /// What a pane shows above its file list in split mode: its address + search row, then a strip
+    /// with New | Back, Forward, Up, Refresh | Cut, Copy, Paste, Rename, Share, Delete for that pane
     /// (a click also makes it the active pane), so the commands are close to the files they act on.
     /// </summary>
-    private void AddPaneActionStrip(TabbedExplorerPane pane)
+    private void AddPaneActionStrip(TabbedExplorerPane pane, AddressSearchRow row)
     {
         FlowLayoutPanel strip = new()
         {
+            Dock = DockStyle.Top,
             Height = PaneActionStripHeight,
             WrapContents = false,
             Margin = Padding.Empty,
@@ -72,7 +86,31 @@ internal sealed partial class DualPaneExplorerForm
             return button;
         }
 
-        Add("Up one folder (Alt+Up)", DrawUpIcon, tab => tab.NavigateRelative(ShellBrowserInterop.SBSP_PARENT));
+        void AddSeparator()
+        {
+            Control sep = CreateVerticalCommandSeparator();
+            sep.Size = new Size(1, 18);
+            sep.Margin = new Padding(5, 5, 7, 0);
+            strip.Controls.Add(sep);
+        }
+
+        Control newBtn = CreateCommandBarDropdownButton("New", 74, DrawNewPlusCircleIcon, anchor =>
+        {
+            SetSelectedPane(pane, moveTreeHighlight: false);
+            ShowNewMenu(anchor);
+        });
+        newBtn.Height = PaneActionStripHeight - 3;
+        newBtn.Margin = new Padding(0, 0, 2, 0);
+        _toolTip.SetToolTip(newBtn, "Create a new item");
+        strip.Controls.Add(newBtn);
+        AddSeparator();
+
+        Add("Back (Alt+Left)", DrawBackIcon, tab => tab.NavigateRelative(ShellBrowserInterop.SBSP_NAVIGATEBACK));
+        Add("Forward (Alt+Right)", DrawForwardIcon, tab => tab.NavigateRelative(ShellBrowserInterop.SBSP_NAVIGATEFORWARD));
+        Add("Up one level (Alt+Up)", DrawUpIcon, tab => tab.NavigateRelative(ShellBrowserInterop.SBSP_PARENT));
+        Add("Refresh (F5)", DrawRefreshIcon, tab => tab.RefreshView());
+        AddSeparator();
+
         Add("Cut (Ctrl+X)", DrawCutScissorsIcon, tab => tab.CutSelection());
         Add("Copy (Ctrl+C)", DrawCopyPagesIcon, tab => tab.InvokeShellVerb("copy"));
         Add("Paste (Ctrl+V)", DrawPasteClipboardIcon, tab => tab.InvokeShellVerb("paste", onBackground: true));
@@ -80,7 +118,18 @@ internal sealed partial class DualPaneExplorerForm
         Control? share = null;
         share = Add("Share", DrawShareArrowIcon, _ => ShareOrCopyActiveSelection(share!), refocus: false);
         Add("Delete (Del)", DrawTrashCanIcon, tab => tab.InvokeShellVerb("delete"));
-        pane.SetActionStrip(strip);
+
+        // The address row on top, the strip under it
+        Panel header = new()
+        {
+            Height = row.Root.Height + strip.Height,
+            Margin = Padding.Empty,
+            Padding = Padding.Empty,
+            BackColor = _surfaceBg
+        };
+        header.Controls.Add(strip);
+        header.Controls.Add(row.Root);
+        pane.SetActionStrip(header);
     }
 
     /// <summary>
