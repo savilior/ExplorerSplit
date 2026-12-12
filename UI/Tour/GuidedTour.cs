@@ -24,6 +24,7 @@ internal sealed class GuidedTour : IMessageFilter
     private readonly TourControlBar _bar;
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 100 };
     private readonly List<IDisposable> _holds = new();
+    private readonly TourToolTips _toolTips = new();
 
     private CancellationTokenSource _cts = new();
     private TaskCompletionSource _playing = CompletedSource();
@@ -54,14 +55,8 @@ internal sealed class GuidedTour : IMessageFilter
         _timer.Tick += (_, _) => OnTick();
     }
 
-    private static GuidedTour? s_current;
-
-    /// <summary>
-    /// True while a chapter plays (not paused, not ended). The windows hide their hover tooltips then:
-    /// the real mouse resting over the demo window would otherwise leave one on top of the menus the
-    /// tour opens.
-    /// </summary>
-    internal static bool IsPlaying => s_current is { _exited: false, _paused: false } t && t._chapter < ChapterCount;
+    /// <summary>True while a chapter plays (not paused, not ended): tooltips are off then (TourToolTips).</summary>
+    private bool IsPlaying => !_exited && !_paused && _chapter < ChapterCount;
 
     public static void Start(TrayApplicationContext tray)
     {
@@ -77,7 +72,6 @@ internal sealed class GuidedTour : IMessageFilter
         }
 
         GuidedTour tour = new(tray, script);
-        s_current = tour;
         (SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext()).Post(_ => tour.Run(), null);
     }
 
@@ -249,6 +243,7 @@ internal sealed class GuidedTour : IMessageFilter
         _cts.Cancel();
         CleanUp();
         _timer.Stop();
+        _toolTips.Restore();
         Application.RemoveMessageFilter(this);
         _overlay.Dispose();
         _bar.Dispose();
@@ -306,6 +301,8 @@ internal sealed class GuidedTour : IMessageFilter
         {
             return;
         }
+
+        _toolTips.Update(IsPlaying);
 
         DualPaneExplorerForm? window = Window;
         long now = Environment.TickCount64;
