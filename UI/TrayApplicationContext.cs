@@ -416,19 +416,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
         ReopenWindowsSoon();
     }
 
-    /// <summary>The pattern engraved into the title bar; shown at once in every open window.</summary>
-    internal void SetTitleOrnament(string name)
-    {
-        string? value = name == TitleOrnament.None ? null : name;
-        _settings.TitleOrnament = value;
-        _settings.Save();
-        AppTheme.TitleOrnament = value;
-        foreach (DualPaneExplorerForm form in _splitManager.Windows)
-        {
-            form.RepaintTitleBar();
-        }
-    }
-
     /// <summary>A color theme (Preferences > Theme): Explorer2's own parts take its colors.</summary>
     internal void SetColorTheme(string name) => SetColorTheme(name, force: false);
 
@@ -570,13 +557,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
         themeMenu.DropDownItems.Add(new ToolStripSeparator());
         themeMenu.DropDownItems.Add(make("Customize...", (_, _) => OpenThemeEditor(), false, false));
 
-        string ornament = _settings.TitleOrnament ?? TitleOrnament.None;
-        ToolStripMenuItem ornamentMenu = make("Title Bar Ornament", null, false, false);
-        foreach (string name in TitleOrnament.Names)
-        {
-            ornamentMenu.DropDownItems.Add(make(name, (_, _) => SetTitleOrnament(name), ornament == name, true));
-        }
-
         // Open / Save dialogs: the automatic mode, and the apps left to their normal dialog (a click
         // takes one off the list)
         ToolStripMenuItem dialogMenu = make("Open / Save Dialogs", null, false, false);
@@ -616,7 +596,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
             make($"Configure Hotkey ({_settings.FormatHotkey()})...", OnConfigureHotkey, false, false),
             rightPaneMenu,
             themeMenu,
-            ornamentMenu,
             make("Bunny Companion", OnToggleBunny, _settings.BunnyCompanion, false),
             make("Run at Windows Startup", OnToggleStartup, StartupManager.IsEnabled(), false)
         ];
