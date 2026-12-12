@@ -54,6 +54,15 @@ internal sealed class GuidedTour : IMessageFilter
         _timer.Tick += (_, _) => OnTick();
     }
 
+    private static GuidedTour? s_current;
+
+    /// <summary>
+    /// True while a chapter plays (not paused, not ended). The windows hide their hover tooltips then:
+    /// the real mouse resting over the demo window would otherwise leave one on top of the menus the
+    /// tour opens.
+    /// </summary>
+    internal static bool IsPlaying => s_current is { _exited: false, _paused: false } t && t._chapter < ChapterCount;
+
     public static void Start(TrayApplicationContext tray)
     {
         TourScript script;
@@ -68,6 +77,7 @@ internal sealed class GuidedTour : IMessageFilter
         }
 
         GuidedTour tour = new(tray, script);
+        s_current = tour;
         (SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext()).Post(_ => tour.Run(), null);
     }
 

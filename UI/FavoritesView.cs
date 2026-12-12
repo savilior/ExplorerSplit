@@ -116,6 +116,7 @@ internal sealed class FavoritesView : Control
     public FavoritesView(IFavoritesHost host, FavoriteNode? group, int rowHeight)
     {
         _host = host;
+        _toolTip.Popup += (_, e) => e.Cancel = GuidedTour.IsPlaying;
         _group = group;
         _isTopList = group is null;
         _rowHeight = rowHeight;

@@ -135,6 +135,7 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         _addressFont = new Font("Segoe UI", 9.25f, FontStyle.Regular);
         _statusFont = new Font("Segoe UI", 8.75f, FontStyle.Regular);
         _toolTip = new ToolTip { InitialDelay = 300, ReshowDelay = 150 };
+        _toolTip.Popup += (_, e) => e.Cancel = GuidedTour.IsPlaying;
 
         Text = "File Explorer";
         Icon = _windowIcon;
