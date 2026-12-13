@@ -50,8 +50,11 @@ internal sealed class FavoritesView : Control
         public FavoriteNode? Node;
         public string? Path;
 
-        /// <summary>A fixed row's file-system folder when <see cref="Path"/> is a shell name (My Documents).</summary>
+        /// <summary>A fixed row's file-system folder when the row has its own name (My Documents).</summary>
         public string? MatchPath;
+
+        /// <summary>The item whose icon a fixed row shows, when not <see cref="Path"/>.</summary>
+        public string? IconPath;
         public string? FixedName;
 
         /// <summary>Id of a fixed row (see <see cref="TopSection"/>).</summary>
@@ -210,7 +213,7 @@ internal sealed class FavoritesView : Control
         {
             foreach (TopSection.Item item in TopSection.Visible)
             {
-                _rows.Add(new Row { Kind = RowKind.Fixed, Path = item.Path, MatchPath = item.FolderPath, FixedName = item.Name, FixedId = item.Id });
+                _rows.Add(new Row { Kind = RowKind.Fixed, Path = item.Path, MatchPath = item.FolderPath, IconPath = item.IconPath, FixedName = item.Name, FixedId = item.Id });
             }
         }
 
@@ -582,7 +585,7 @@ internal sealed class FavoritesView : Control
         bool selected = index == _caret;
         bool hot = index == _hot && _thumbDragOffset < 0;
         bool dropInto = (_drop.Action is FavoritesViewDropAction.IntoGroup or FavoritesViewDropAction.IntoFolder) && _drop.RowIndex == index;
-        FavoriteTargetInfo? info = r.Path is not null ? FavoritesShellInfo.Get(r.Path) : null;
+        FavoriteTargetInfo? info = r.Path is not null ? FavoritesShellInfo.Get(r.IconPath ?? r.Path) : null;
         bool missing = r.Kind == RowKind.Shortcut && info is { Exists: false };
 
         IntPtr hdc = g.GetHdc();
@@ -1171,6 +1174,16 @@ internal sealed class FavoritesView : Control
                 menu.Items.Add(Item("Empty Recycle Bin", EmptyRecycleBin, ""));
             }
 
+            if (row.Kind == RowKind.Fixed && row.FixedId == "Documents")
+            {
+                menu.Items.Add(new ToolStripSeparator());
+                menu.Items.Add(Item("Change location...", ChangeMyDocumentsLocation, ""));
+                if (TopSection.MyDocumentsFolderChosen)
+                {
+                    menu.Items.Add(Item("Use default location", () => TopSection.SetMyDocumentsFolder(null), ""));
+                }
+            }
+
             if (row.Kind == RowKind.Shortcut && row.Node!.HasEntries)
             {
                 FavoriteNode link = row.Node;
@@ -1230,6 +1243,24 @@ internal sealed class FavoritesView : Control
             });
         };
         menu.Show(this, location);
+    }
+
+    /// <summary>Lets the user pick the folder the My Documents row opens.</summary>
+    private void ChangeMyDocumentsLocation()
+    {
+        _host.Flyouts.CloseAll();
+        using FolderBrowserDialog dialog = new()
+        {
+            Description = "Choose the folder My Documents opens",
+            UseDescriptionForTitle = true,
+            InitialDirectory = TopSection.MyDocumentsFolder,
+            ShowNewFolderButton = true
+        };
+
+        if (dialog.ShowDialog(_host.OwnerForm) == DialogResult.OK && Directory.Exists(dialog.SelectedPath))
+        {
+            TopSection.SetMyDocumentsFolder(dialog.SelectedPath);
+        }
     }
 
     private void AddGroup(FavoriteNode? parent, int index)

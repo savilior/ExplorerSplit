@@ -12,15 +12,16 @@ internal static class TopSection
 {
     public const string GalleryPath = "::{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}";
 
-    /// <summary>The shell's My Documents (its parent is the Desktop, so the address shows "My Documents", not "user › Documents").</summary>
-    public const string MyDocumentsPath = "::{450D8FBA-AD25-11D0-98A8-0800361B1103}";
+    /// <summary>The shell's Documents junction, used only for the My Documents row's icon.</summary>
+    private const string DocumentsIconPath = "::{450D8FBA-AD25-11D0-98A8-0800361B1103}";
 
     /// <summary>
     /// One row. <see cref="AcceptsDrops"/>: dropped files go into it (only the Recycle Bin, which
-    /// deletes them). <see cref="FolderPath"/>: the file-system folder behind a shell name (My
-    /// Documents), for matching the folder a tab shows and for copying or moving files into it.
+    /// deletes them). <see cref="FolderPath"/>: the row's file-system folder when its name is its own
+    /// (My Documents), for matching the folder a tab shows and for copying or moving files into it.
+    /// <see cref="IconPath"/>: the item whose icon the row shows, when not <see cref="Path"/>.
     /// </summary>
-    public sealed record Item(string Id, string Name, string Path, bool AcceptsDrops, string? FolderPath = null);
+    public sealed record Item(string Id, string Name, string Path, bool AcceptsDrops, string? FolderPath = null, string? IconPath = null);
 
     private static readonly string[] DefaultOrder = { "Home", "Gallery", "RecycleBin", "Desktop", "Downloads", "Documents" };
 
@@ -36,7 +37,7 @@ internal static class TopSection
     {
         string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-        string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        string documents = MyDocumentsFolder;
         string downloads = ExplorerDetector.GetDownloadsPath() ?? System.IO.Path.Combine(userProfile, "Downloads");
 
         Item[] items =
@@ -46,11 +47,75 @@ internal static class TopSection
             new("RecycleBin", "Recycle Bin", Favorites.RecycleBinPath, true),
             new("Desktop", "Desktop", string.IsNullOrEmpty(desktop) ? System.IO.Path.Combine(userProfile, "Desktop") : desktop, false),
             new("Downloads", "Downloads", downloads, false),
-            new("Documents", "My Documents", MyDocumentsPath, false,
-                string.IsNullOrEmpty(documents) ? System.IO.Path.Combine(userProfile, "Documents") : documents)
+            new("Documents", "My Documents", documents, false, documents, DocumentsIconPath)
         };
 
         return items.ToDictionary(i => i.Id, StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// The user's own documents folder (the My Documents row, the address bar's "My Documents" root and
+    /// the typed name "my documents"): the folder chosen with "Change location..." while it exists,
+    /// else <see cref="DefaultMyDocumentsFolder"/>.
+    /// </summary>
+    public static string MyDocumentsFolder
+    {
+        get
+        {
+            EnsureLoaded();
+            string? chosen = AppSettings.StoredMyDocumentsFolder;
+            return !string.IsNullOrWhiteSpace(chosen) && Directory.Exists(chosen) ? chosen : DefaultMyDocumentsFolder;
+        }
+    }
+
+    /// <summary>True when the user chose the My Documents folder (and it still exists).</summary>
+    public static bool MyDocumentsFolderChosen => !Favorites.SamePath(MyDocumentsFolder, DefaultMyDocumentsFolder);
+
+    /// <summary>
+    /// Windows' Documents folder when it was moved (OneDrive's folder backup, or a redirect), since the
+    /// user's files then live there. When it wasn't, it is the profile's Documents folder, which apps
+    /// fill with their own data; if OneDrive is set up and has a Documents folder (backup turned off
+    /// later leaves the files there), that one.
+    /// </summary>
+    public static string DefaultMyDocumentsFolder
+    {
+        get
+        {
+            string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            if (string.IsNullOrEmpty(documents))
+            {
+                documents = System.IO.Path.Combine(userProfile, "Documents");
+            }
+
+            if (!Favorites.SamePath(documents, System.IO.Path.Combine(userProfile, "Documents")))
+            {
+                return documents; // moved: OneDrive backup or a redirect
+            }
+
+            foreach (string variable in new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" })
+            {
+                string? oneDrive = Environment.GetEnvironmentVariable(variable);
+                if (!string.IsNullOrWhiteSpace(oneDrive) && System.IO.Path.Combine(oneDrive, "Documents") is { } inOneDrive &&
+                    Directory.Exists(inOneDrive))
+                {
+                    return inOneDrive;
+                }
+            }
+
+            return documents;
+        }
+    }
+
+    /// <summary>Points the My Documents row at <paramref name="folder"/> (null = back to the default).</summary>
+    public static void SetMyDocumentsFolder(string? folder)
+    {
+        EnsureLoaded();
+        AppSettings settings = AppSettings.Load();
+        settings.MyDocumentsFolder = folder is null || Favorites.SamePath(folder, DefaultMyDocumentsFolder) ? null : folder;
+        settings.Save();
+        _items = null;
+        Changed?.Invoke();
     }
 
     private static void EnsureLoaded()

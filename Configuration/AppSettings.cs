@@ -162,6 +162,18 @@ internal sealed class AppSettings
     /// </summary>
     public List<string> FileDialogExcludedApps { get; set; } = [];
 
+    /// <summary>
+    /// The folder the My Documents row opens, chosen with its "Change location..." (null = the
+    /// default, see <see cref="Core.TopSection.DefaultMyDocumentsFolder"/>). Shared like <see cref="TopSectionOrder"/>.
+    /// </summary>
+    public string? MyDocumentsFolder
+    {
+        get => StoredMyDocumentsFolder;
+        set => StoredMyDocumentsFolder = value;
+    }
+
+    internal static string? StoredMyDocumentsFolder { get; private set; }
+
     internal static List<string>? StoredTopSectionOrder { get; private set; }
 
     internal static List<string>? StoredTopSectionHidden { get; private set; }

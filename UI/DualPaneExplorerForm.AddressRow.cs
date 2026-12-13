@@ -375,10 +375,10 @@ internal sealed partial class DualPaneExplorerForm
         // =====================================================================
         // Breadcrumb Address Bar Rendering & Interaction (Matching Native Explorer)
         // =====================================================================
-        /// <summary>The part of <paramref name="path"/> below the Documents folder ("" for Documents itself), or null when it isn't in it.</summary>
+        /// <summary>The part of <paramref name="path"/> below the My Documents folder ("" for that folder itself), or null when it isn't in it.</summary>
         private static string? MyDocumentsRelative(string path)
         {
-            string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments).TrimEnd(Path.DirectorySeparatorChar);
+            string documents = Core.TopSection.MyDocumentsFolder.TrimEnd(Path.DirectorySeparatorChar);
             if (string.IsNullOrEmpty(documents))
             {
                 return null;
@@ -424,9 +424,9 @@ internal sealed partial class DualPaneExplorerForm
             }
             else if (MyDocumentsRelative(path) is { } inDocuments)
             {
-                // The Documents folder and the folders in it start at My Documents, not "This PC › C: › Users › name"
-                rawParts.Add(("My Documents", Core.TopSection.MyDocumentsPath));
-                string running = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                // The My Documents folder and the folders in it start at My Documents, not "This PC › C: › Users › name"
+                string running = Core.TopSection.MyDocumentsFolder;
+                rawParts.Add(("My Documents", running));
                 foreach (string part in inDocuments.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
                 {
                     running = Path.Combine(running, part);
