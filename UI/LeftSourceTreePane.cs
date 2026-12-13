@@ -139,7 +139,12 @@ internal sealed class LeftSourceTreePane : Panel, ShellBrowserInterop.INameSpace
         Controls.Add(rightBorder);
     }
 
-    /// <summary>The Favorites list takes the height its rows need, up to 60% of the pane (then it scrolls).</summary>
+    /// <summary>
+    /// The folder tree below (OneDrive, This PC, Network) gets just the height its shown rows need,
+    /// so its last row sits at the bottom of the pane, and the Favorites list takes all the rest.
+    /// When the tree is opened out too far for that, the list keeps the height its rows need up to
+    /// 40% of the pane (it scrolls) and the tree scrolls in the rest.
+    /// </summary>
     private void LayoutFavorites()
     {
         if (_favoritesView is null || _disposed)
@@ -147,11 +152,48 @@ internal sealed class LeftSourceTreePane : Panel, ShellBrowserInterop.INameSpace
             return;
         }
 
-        int max = Math.Max(RowHeight * 4, ClientSize.Height * 3 / 5);
-        int height = Math.Min(_favoritesView.ContentHeight, max);
+        int pane = ClientSize.Height;
+        _treeContentHeight = TreeContentHeight();
+        int least = Math.Min(_favoritesView.ContentHeight, Math.Max(RowHeight * 4, pane * 2 / 5));
+        int height = Math.Max(0, Math.Min(pane - RowHeight * 2, Math.Max(pane - _treeContentHeight, least)));
         if (_favoritesView.Height != height)
         {
             _favoritesView.Height = height;
+        }
+    }
+
+    private int _treeContentHeight = -1;
+
+    /// <summary>Height of the tree's shown rows (all roots and the rows of opened folders), with a little room.</summary>
+    private int TreeContentHeight()
+    {
+        const uint TVM_GETITEMHEIGHT = 0x111C;
+        const uint TVGN_NEXTVISIBLE = 6;
+        if (_sysTreeHwnd == IntPtr.Zero)
+        {
+            return RowHeight * 3 + Scale(8); // OneDrive, This PC, Network, until the tree exists
+        }
+
+        int itemHeight = Math.Max(1, NativeMethods.SendMessage(_sysTreeHwnd, TVM_GETITEMHEIGHT, IntPtr.Zero, IntPtr.Zero).ToInt32());
+        int count = 0;
+        IntPtr item = NativeMethods.SendMessage(_sysTreeHwnd, TVM_GETNEXTITEM, new IntPtr(TVGN_ROOT), IntPtr.Zero);
+        while (item != IntPtr.Zero && count < 10000)
+        {
+            count++;
+            item = NativeMethods.SendMessage(_sysTreeHwnd, TVM_GETNEXTITEM, new IntPtr(TVGN_NEXTVISIBLE), item);
+        }
+
+        return count * itemHeight + Scale(8);
+    }
+
+    private int Scale(int value) => (int)Math.Round(value * DeviceDpi / 96.0);
+
+    /// <summary>After the tree painted: a folder opened or closed changes the rows it needs, so lay out again.</summary>
+    private void OnTreePainted()
+    {
+        if (_favoritesView is not null && !_disposed && TreeContentHeight() != _treeContentHeight)
+        {
+            BeginInvoke(LayoutFavorites);
         }
     }
 
@@ -633,6 +675,7 @@ internal sealed class LeftSourceTreePane : Panel, ShellBrowserInterop.INameSpace
         }
 
         _nstc.TreeAdvise(this, out _eventsCookie);
+        LayoutFavorites(); // the tree's real row height and rows are known now
         SyncTreeBounds();
 
         // A highlight requested before the tree existed (the window's first folder)
@@ -1637,6 +1680,7 @@ internal sealed class LeftSourceTreePane : Panel, ShellBrowserInterop.INameSpace
                     _owner.DrawGroupDividerAboveItem(_owner._thisPcItem);
                 }
                 _owner.DrawPinIcons();
+                _owner.OnTreePainted();
             }
         }
     }

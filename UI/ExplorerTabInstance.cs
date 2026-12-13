@@ -2411,7 +2411,8 @@ internal sealed class ExplorerTabInstance : ShellBrowserInterop.IExplorerBrowser
                         : ParsingPath;
                 }
 
-                Title = !string.IsNullOrWhiteSpace(normalName)
+                // Some shell names (My Documents) give the whole folder path as their display name
+                Title = !string.IsNullOrWhiteSpace(normalName) && !Path.IsPathFullyQualified(normalName)
                     ? normalName
                     : GetShortFolderTitle(DisplayPath);
 

@@ -81,16 +81,16 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
     private readonly Control _searchOptionsBtn;
     private readonly Control _closeSearchBtn;
 
-    // The window's command bar (New ... | ... | Split, Preview); hidden in split mode, where each pane
-    // has its own strip and Split and Preview move into the title bar, next to the gear
+    // The window's command bar (New ... | Sort, View | See more); hidden in split mode, where each
+    // pane has its own strip
     private readonly Panel _commandBarRow;
     private readonly Panel _commandBottomBorder;
     private readonly FlowLayoutPanel _leftCommandFlow;
-    private readonly FlowLayoutPanel _rightCommandFlow;
+
+    // Split and Preview, and the gear (Settings), in the title bar left of Minimize in both modes:
+    // the window's own commands
     private readonly Control _splitBtn;
     private readonly Control _previewBtn;
-
-    // The gear (Settings) in the title bar, left of Minimize, in both modes: the window's own commands
     private readonly Control _gearBtn;
 
     private TabbedExplorerPane _selectedPane;
@@ -296,16 +296,8 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
         ]);
         _searchButtonsHomeIndex = leftCommandFlow.Controls.GetChildIndex(_searchOptionsBtn);
 
-        FlowLayoutPanel rightCommandFlow = _rightCommandFlow = new()
-        {
-            Dock = DockStyle.Right,
-            AutoSize = true,
-            WrapContents = false,
-            Margin = Padding.Empty,
-            Padding = Padding.Empty
-        };
-
-        // Split and Preview show only their icons (the tooltips name them)
+        // Split and Preview show only their icons (the tooltips name them); in the title bar next to
+        // the gear in both modes
         Control previewBtn = CreateCommandBarToggleButton(
             "Preview",
             36,
@@ -323,8 +315,7 @@ internal sealed partial class DualPaneExplorerForm : Form, IMessageFilter
 
         _splitBtn = splitBtn;
         _previewBtn = previewBtn;
-        rightCommandFlow.Controls.AddRange([splitBtn, previewBtn]);
-        commandBarRow.Controls.Add(rightCommandFlow);
+        _titleTabBar.Controls.AddRange([splitBtn, previewBtn]);
         commandBarRow.Controls.Add(leftCommandFlow);
 
         Panel commandBottomBorder = _commandBottomBorder = new()

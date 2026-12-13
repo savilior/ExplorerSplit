@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace Explorer2.UI.Bunny;
 
 /// <summary>
@@ -9,12 +11,16 @@ namespace Explorer2.UI.Bunny;
 /// <item>Sometimes it peers down, hops onto the search box and dives into it like a burrow; it
 /// pops up from the window's bottom edge, hops across the status bar stopping to rub its chin on
 /// each resize bar, dives out of sight at the far side and climbs back out of the search box.</item>
-/// <item>Its attention comes and goes: when it's paying attention and the mouse comes close it
-/// freezes and runs off, stands and stares, or sniffs curiously; asleep, it mostly sleeps on.</item>
+/// <item>The mouse near it: it turns to look at the pointer; with the pointer above it, it stands
+/// up on its hind legs (periscope). Asleep, it sleeps on.</item>
+/// <item>A click to its left or right, at its feet, drops a treat (a crumb) there: it hops over and
+/// eats it. A click on it wakes it when it sleeps; a double-click sends it running into the search
+/// box, where it hides for a while.</item>
 /// </list>
-/// It is a click-through layered window owned by the Explorer2 window, so it never takes a click or
-/// the focus, and hides with the window. Positions are kept relative to the window's top-left
-/// corner, so it travels with the window.
+/// It is a click-through layered window owned by the Explorer2 window, so it never takes the focus,
+/// and hides with the window. Clicks are seen by a mouse hook, set only while the pointer is over the
+/// window, which keeps only the clicks on the bunny or at its feet beside it. Positions are kept
+/// relative to the window's top-left corner, so it travels with the window.
 /// </summary>
 internal sealed class BunnyCompanion : IDisposable
 {
@@ -63,10 +69,23 @@ internal sealed class BunnyCompanion : IDisposable
     private bool _facingRight = true;
     private Step? _step;
 
-    private bool _attentive = true;
-    private float _attentionLeft = 10;
-    private float _reactionCooldown;
-    private Point _lastCursor = Cursor.Position;
+    /// <summary>Why the steps in the queue are there: only its own routine gives way to the mouse.</summary>
+    private enum Purpose { Routine, Wake, Treat, Hide }
+
+    private Purpose _purpose = Purpose.Routine;
+
+    // Watching the pointer: it's above the bunny (periscope), and how long it has been away
+    private bool _watchAbove;
+    private float _watchAway;
+
+    // The treat: where it lies (window-relative: center x, ground y) and how much is eaten (0..1)
+    private PointF? _crumb;
+    private float _crumbEaten;
+    private readonly TourLayer _crumbLayer = new(topMost: false);
+    private Bitmap? _crumbFrame;
+
+    // Where the bunny's picture was last shown on screen (for hit testing clicks)
+    private Point _frameAt;
     private float _sinceSleep;
     private float _sleepDue = 50 + (float)new Random().NextDouble() * 30; // first nap 50-80 s in
 
@@ -86,6 +105,8 @@ internal sealed class BunnyCompanion : IDisposable
         _host = host;
         _habitat = habitat;
         _layer.Owner = host;
+        _crumbLayer.Owner = host;
+        _hookProc = OnMouseHook;
         _timer.Tick += (_, _) => Tick();
         _timer.Start();
     }
@@ -102,6 +123,7 @@ internal sealed class BunnyCompanion : IDisposable
         if (_host.IsDisposed || !_host.Visible || _host.WindowState == FormWindowState.Minimized)
         {
             HideLayer();
+            SetHook(false);
             return;
         }
 
@@ -109,8 +131,12 @@ internal sealed class BunnyCompanion : IDisposable
         if (world.Address.IsEmpty)
         {
             HideLayer();
+            SetHook(false);
             return;
         }
+
+        // Clicks are watched only while the pointer is over this window
+        SetHook(_layer.Visible && Rectangle.Inflate(world.Window, 8, 8).Contains(Cursor.Position));
 
         const float dt = TickMs / 1000f;
         _clock += dt;
@@ -124,7 +150,7 @@ internal sealed class BunnyCompanion : IDisposable
             _pos = new PointF(minX + (float)_random.NextDouble() * (maxX - minX), AddressFeet(world));
         }
 
-        UpdateAttention(dt, world);
+        UpdateWatch(dt, world);
 
         if (_step is null)
         {
@@ -149,6 +175,7 @@ internal sealed class BunnyCompanion : IDisposable
             _pos = new PointF(Math.Clamp(_pos.X, minX, maxX), AddressFeet(world));
         }
 
+        PresentCrumb(world);
         if (_place == Place.Hidden)
         {
             HideLayer();
@@ -164,6 +191,60 @@ internal sealed class BunnyCompanion : IDisposable
         {
             _layer.Hide();
         }
+
+        if (_crumbLayer.Visible && (_crumb is null || _host.IsDisposed || !_host.Visible || _host.WindowState == FormWindowState.Minimized))
+        {
+            _crumbLayer.Hide();
+        }
+    }
+
+    /// <summary>The treat: a small black crumb on the address bar, smaller as it's eaten.</summary>
+    private void PresentCrumb(BunnyHabitat w)
+    {
+        if (_crumb is not PointF crumb)
+        {
+            if (_crumbLayer.Visible)
+            {
+                _crumbLayer.Hide();
+            }
+
+            return;
+        }
+
+        float s = _host.DeviceDpi / 96f;
+        int size = (int)Math.Ceiling(9 * s);
+        if (_crumbFrame is null || _crumbFrame.Width != size)
+        {
+            _crumbFrame?.Dispose();
+            _crumbFrame = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        }
+
+        using (Graphics g = Graphics.FromImage(_crumbFrame))
+        {
+            g.Clear(Color.Transparent);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            float left = 1 - _crumbEaten * 0.75f; // what is left of it
+            if (left > 0.05f)
+            {
+                // A lumpy crumb resting on the ground line, with a speck beside it
+                float cx = size / 2f, bottom = size - 1;
+                float rx = 3.2f * s * left, ry = 2.4f * s * left;
+                using SolidBrush ink = new(Color.FromArgb(28, 22, 18));
+                g.FillPolygon(ink, new[]
+                {
+                    new PointF(cx - rx, bottom), new PointF(cx - rx * 0.8f, bottom - ry * 1.3f), new PointF(cx - rx * 0.1f, bottom - ry * 1.9f),
+                    new PointF(cx + rx * 0.7f, bottom - ry * 1.5f), new PointF(cx + rx, bottom - ry * 0.4f), new PointF(cx + rx * 0.4f, bottom)
+                });
+                using SolidBrush shine = new(Color.FromArgb(110, 255, 255, 255));
+                g.FillEllipse(shine, cx - rx * 0.4f, bottom - ry * 1.5f, 1.2f * s, 0.9f * s);
+                if (_crumbEaten < 0.6f)
+                {
+                    g.FillEllipse(ink, cx + rx + 0.8f * s, bottom - 1.2f * s, 1.3f * s, 1.2f * s);
+                }
+            }
+        }
+
+        _crumbLayer.Present(_crumbFrame, new Point(w.Window.X + (int)(crumb.X - size / 2f), w.Window.Y + (int)(crumb.Y - size + 1)));
     }
 
     private void Present(BunnyPose pose, float clipY, Point window)
@@ -190,7 +271,8 @@ internal sealed class BunnyCompanion : IDisposable
             BunnyArt.Draw(g, pose);
         }
 
-        _layer.Present(_frame, new Point(window.X + (int)_pos.X, window.Y + (int)top));
+        _frameAt = new Point(window.X + (int)_pos.X, window.Y + (int)top);
+        _layer.Present(_frame, _frameAt);
     }
 
     // ---- landmarks (window-relative) ---------------------------------------------------------
@@ -215,6 +297,7 @@ internal sealed class BunnyCompanion : IDisposable
 
     private void PlanNext(BunnyHabitat w)
     {
+        _purpose = Purpose.Routine;
         if (_place != Place.Address)
         {
             // Back to the address bar from wherever it ended up
@@ -547,6 +630,31 @@ internal sealed class BunnyCompanion : IDisposable
             case "wake":
                 return (new BunnyPose(BunnyPoseKind.Alert, _facingRight, EyesClosed: t < 0.6f), float.NaN, done);
 
+            case "watch":
+                // Looking at the pointer (UpdateWatch turns it and ends the step); up on its hind
+                // legs, nose going, when the pointer is above it
+                return (_watchAbove
+                    ? new BunnyPose(BunnyPoseKind.Alert, _facingRight, NoseUp: (int)(_clock * 10) % 2 == 0, EyesClosed: _blink > 0)
+                    : new BunnyPose(BunnyPoseKind.Sit, _facingRight, EarTilt: _twitch * 0.5f, EyesClosed: _blink > 0,
+                        NoseUp: (int)(_clock * 6) % 3 == 0), float.NaN, false);
+
+            case "eat":
+            {
+                // Nibbling the treat: head down, nodding as it chews; the crumb shrinks, then is gone
+                _crumbEaten = t;
+                if (done)
+                {
+                    _crumb = null;
+                    _crumbEaten = 0;
+                }
+
+                return (new BunnyPose(BunnyPoseKind.Sniff, _facingRight,
+                    NoseUp: (int)(_clock * 9) % 2 == 0,
+                    HeadBob: 1.4f + (float)Math.Abs(Math.Sin(_clock * 8)) * 1.2f,
+                    EarTilt: _twitch * 0.5f,
+                    EyesClosed: _clock % 1.4f < 0.5f), float.NaN, done);
+            }
+
             default:
                 return (IdlePose(s), float.NaN, done);
         }
@@ -589,69 +697,328 @@ internal sealed class BunnyCompanion : IDisposable
 
     // ---- the mouse ---------------------------------------------------------------------------
 
-    private void UpdateAttention(float dt, BunnyHabitat w)
+    /// <summary>Logical pixels (96 dpi) to device pixels.</summary>
+    private float Px(float logical) => logical * _host.DeviceDpi / 96f;
+
+    /// <summary>Screen center of the bunny's body and the top of its head.</summary>
+    private (float X, float Y, float HeadTop) BodyOnScreen(BunnyHabitat w)
     {
-        _reactionCooldown -= dt;
-        _attentionLeft -= dt;
-        if (_attentionLeft <= 0)
-        {
-            _attentive = _random.NextDouble() < 0.6;
-            _attentionLeft = 8 + (float)_random.NextDouble() * 14;
-        }
-
-        Point cursor = Cursor.Position;
-        bool moved = Math.Abs(cursor.X - _lastCursor.X) + Math.Abs(cursor.Y - _lastCursor.Y) > 4;
-        _lastCursor = cursor;
-
-        // Only while at home on the address bar, between other things (not mid-trip)
-        if (!_attentive || !moved || _reactionCooldown > 0 || _place != Place.Address || _plan.Count > 0 ||
-            _step is not { Kind: "idle" or "wake" })
-        {
-            return;
-        }
-
         float k = K;
-        float cx = w.Window.X + _pos.X + BunnyArt.CanvasSize * k / 2;
-        float cy = w.Window.Y + _pos.Y - 20 * k;
-        double distance = Math.Sqrt(Math.Pow(cursor.X - cx, 2) + Math.Pow(cursor.Y - cy, 2)) / (_host.DeviceDpi / 96f);
-        if (distance > 120)
+        return (w.Window.X + _pos.X + BunnyArt.CanvasSize * k / 2, w.Window.Y + _pos.Y - 16 * k, w.Window.Y + _pos.Y - 46 * k);
+    }
+
+    /// <summary>
+    /// The pointer near the bunny, while it's at home on the address bar doing its own thing (not
+    /// asleep, not after a treat or hiding): it stops to look at it, turning to the pointer's side,
+    /// and stands up (periscope) while the pointer is above it. A moment after the pointer leaves it
+    /// goes back to what it does.
+    /// </summary>
+    private void UpdateWatch(float dt, BunnyHabitat w)
+    {
+        Point cursor = Cursor.Position;
+        (float cx, float cy, float headTop) = BodyOnScreen(w);
+        float dx = cursor.X - cx, dy = cursor.Y - cy;
+        bool near = Math.Sqrt(dx * dx + dy * dy) < Px(150) && Rectangle.Inflate(w.Window, 4, 4).Contains(cursor);
+
+        if (_step is { Kind: "watch" })
         {
-            if (distance < 320 && _step.Pose == BunnyPoseKind.Sit && _random.NextDouble() < 0.05)
+            if (near)
             {
-                _facingRight = cursor.X > cx; // turns to look
+                _watchAway = 0;
+                if (Math.Abs(dx) > Px(6))
+                {
+                    _facingRight = dx > 0; // turns to the pointer (not flickering when it's straight above)
+                }
+
+                _watchAbove = cursor.Y < headTop + Px(4) && Math.Abs(dx) < Px(70);
+            }
+            else if ((_watchAway += dt) > 1.2f)
+            {
+                _step = null; // back to its routine
+                _watchAbove = false;
             }
 
             return;
         }
 
-        _reactionCooldown = 4;
-        if (_step.Pose == BunnyPoseKind.Sleep && _random.NextDouble() > 0.3)
+        bool interruptible = _purpose == Purpose.Routine && _place == Place.Address &&
+                             (_step is null || _step is { Kind: "idle" or "run" or "face", Pose: not BunnyPoseKind.Sleep } && !_step.Flee);
+        if (!near || !interruptible)
         {
-            return; // sleeps right through it
+            return;
+        }
+
+        _plan.Clear();
+        _watchAway = 0;
+        _watchAbove = cursor.Y < headTop + Px(4) && Math.Abs(dx) < Px(70);
+        if (Math.Abs(dx) > Px(6))
+        {
+            _facingRight = dx > 0;
+        }
+
+        // Stops where it is (a hop under way lands on the spot)
+        _pos = new PointF(_pos.X, AddressFeet(w));
+        _step = new Step { Kind = "watch", Duration = float.MaxValue, Started = true, From = _pos };
+    }
+
+    // ---- clicks (seen by a low-level mouse hook while the pointer is over the window) ----------
+
+    private enum ClickTarget { None, Bunny, Beside }
+
+    private const int WH_MOUSE_LL = 14;
+    private const int WM_LBUTTONDOWN = 0x0201;
+    private const int WM_LBUTTONUP = 0x0202;
+
+    private delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc lpfn, IntPtr hMod, uint dwThreadId);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr GetModuleHandle(string? name);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(Point point);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+
+    private readonly LowLevelMouseProc _hookProc; // kept alive while the hook is set
+    private IntPtr _hook;
+    private bool _swallowUp;
+    private long _lastBunnyClick;
+    private Point _lastBunnyClickAt;
+
+    private void SetHook(bool on)
+    {
+        if (on && _hook == IntPtr.Zero)
+        {
+            _hook = SetWindowsHookEx(WH_MOUSE_LL, _hookProc, GetModuleHandle(null), 0);
+        }
+        else if (!on && _hook != IntPtr.Zero)
+        {
+            UnhookWindowsHookEx(_hook);
+            _hook = IntPtr.Zero;
+            _swallowUp = false;
+        }
+    }
+
+    /// <summary>
+    /// Keeps a left click on the bunny or at its feet beside it (and the button's release) from the
+    /// window under it, and acts on it after the hook returns. Every other click goes on as usual.
+    /// </summary>
+    private IntPtr OnMouseHook(int nCode, IntPtr wParam, IntPtr lParam)
+    {
+        if (nCode >= 0)
+        {
+            int message = wParam.ToInt32();
+            if (message == WM_LBUTTONUP && _swallowUp)
+            {
+                _swallowUp = false;
+                return new IntPtr(1);
+            }
+
+            if (message == WM_LBUTTONDOWN)
+            {
+                Point at = new(Marshal.ReadInt32(lParam), Marshal.ReadInt32(lParam, 4));
+                ClickTarget target = HitTest(at);
+                if (target != ClickTarget.None)
+                {
+                    _swallowUp = true;
+                    _host.BeginInvoke(() => OnClick(target, at));
+                    return new IntPtr(1);
+                }
+            }
+        }
+
+        return CallNextHookEx(_hook, nCode, wParam, lParam);
+    }
+
+    private ClickTarget HitTest(Point at)
+    {
+        if (_host.IsDisposed || !_layer.Visible || _place is not (Place.Address or Place.Tab) || _frame is null)
+        {
+            return ClickTarget.None;
+        }
+
+        // Only where this window is the one under the pointer (not a menu or another window over it)
+        IntPtr under = WindowFromPoint(at);
+        IntPtr root = under == IntPtr.Zero ? IntPtr.Zero : GetAncestor(under, 2 /* GA_ROOT */);
+        if (root != _host.Handle && root != _layer.Handle)
+        {
+            return ClickTarget.None;
+        }
+
+        if (OnBunny(at))
+        {
+            return ClickTarget.Bunny;
+        }
+
+        // Beside it, at its feet: a band along the ground line it sits on, left and right of it
+        if (_place != Place.Address || _purpose == Purpose.Hide)
+        {
+            return ClickTarget.None;
+        }
+
+        BunnyHabitat w = _habitat();
+        float feet = w.Window.Y + AddressFeet(w);
+        (float cx, _, _) = BodyOnScreen(w);
+        bool band = at.Y >= feet - Px(22) && at.Y <= feet + Px(3);
+        bool beside = Math.Abs(at.X - cx) <= Px(170) && at.X >= w.Address.Left + Px(4) && at.X <= w.Address.Right - Px(4);
+        return band && beside ? ClickTarget.Beside : ClickTarget.None;
+    }
+
+    /// <summary>True when <paramref name="at"/> is on the bunny's picture (or within a few pixels of it).</summary>
+    private bool OnBunny(Point at)
+    {
+        if (_frame is null)
+        {
+            return false;
+        }
+
+        int reach = (int)Px(3);
+        for (int y = at.Y - _frameAt.Y - reach; y <= at.Y - _frameAt.Y + reach; y += Math.Max(1, reach))
+        {
+            for (int x = at.X - _frameAt.X - reach; x <= at.X - _frameAt.X + reach; x += Math.Max(1, reach))
+            {
+                if (x >= 0 && y >= 0 && x < _frame.Width && y < _frame.Height && _frame.GetPixel(x, y).A > 40)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private void OnClick(ClickTarget target, Point at)
+    {
+        if (_host.IsDisposed)
+        {
+            return;
+        }
+
+        BunnyHabitat w = _habitat();
+        if (w.Address.IsEmpty)
+        {
+            return;
+        }
+
+        if (target == ClickTarget.Beside)
+        {
+            DropTreat(w, at.X - w.Window.X);
+            return;
+        }
+
+        long now = Environment.TickCount64;
+        bool doubleClick = now - _lastBunnyClick <= SystemInformation.DoubleClickTime &&
+                           Math.Abs(at.X - _lastBunnyClickAt.X) <= SystemInformation.DoubleClickSize.Width &&
+                           Math.Abs(at.Y - _lastBunnyClickAt.Y) <= SystemInformation.DoubleClickSize.Height;
+        _lastBunnyClick = doubleClick ? 0 : now;
+        _lastBunnyClickAt = at;
+        if (doubleClick)
+        {
+            HideInSearch(w);
+        }
+        else if (_step is { Pose: BunnyPoseKind.Sleep })
+        {
+            WakeUp();
+        }
+    }
+
+    private bool Asleep => _step is { Pose: BunnyPoseKind.Sleep };
+
+    /// <summary>Clicked while asleep: wakes with a stretch and a quick groom.</summary>
+    private void WakeUp()
+    {
+        _step = null;
+        _plan.Clear();
+        _purpose = Purpose.Wake;
+        _sinceSleep = 0;
+        Idle(BunnyPoseKind.Alert, 1, 1.4f, eyesHalf: true);
+        Idle(BunnyPoseKind.Groom, 1.5f, 2.5f);
+    }
+
+    /// <summary>A treat dropped at <paramref name="x"/> (window-relative) on the address bar: it hops over and eats it.</summary>
+    private void DropTreat(BunnyHabitat w, float x)
+    {
+        Rectangle a = Rel(w.Address, w);
+        float crumbX = Math.Clamp(x, a.Left + Px(6), a.Right - Px(6));
+        float feet = AddressFeet(w);
+        _crumb = new PointF(crumbX, feet);
+        _crumbEaten = 0;
+
+        bool wasAsleep = Asleep;
+        _step = null;
+        _plan.Clear();
+        _purpose = Purpose.Treat;
+        if (wasAsleep)
+        {
+            _sinceSleep = 0;
+            Idle(BunnyPoseKind.Alert, 0.7f, 0.9f, eyesHalf: true);
+        }
+
+        // Its mouth (about a third of its width from the middle, on the side it faces) over the crumb
+        float center = _pos.X + Width / 2;
+        bool right = crumbX > center;
+        float left = right ? crumbX - Width * 0.82f : crumbX - Width * 0.18f;
+        (float minX, float maxX) = AddressRange(w);
+        left = Math.Clamp(left, minX, maxX);
+        if (Math.Abs(left - _pos.X) > 2)
+        {
+            Idle(BunnyPoseKind.Alert, 0.3f, 0.5f); // spots it
+            RunTo(left, feet, Place.Address);
+        }
+
+        Enqueue(new Step { Kind = "face", Face = right });
+        Idle(BunnyPoseKind.Sniff, 0.5f, 0.8f);
+        Enqueue(new Step { Kind = "eat", Duration = 2.6f });
+        Idle(BunnyPoseKind.Groom, 2, 3); // licks its paws after
+        Idle(BunnyPoseKind.Sit, 1, 2);
+    }
+
+    /// <summary>Double-clicked: runs to the search box, dives into it and stays hidden for a while.</summary>
+    private void HideInSearch(BunnyHabitat w)
+    {
+        if (w.Search.IsEmpty || _place != Place.Address)
+        {
+            return;
         }
 
         _step = null;
         _plan.Clear();
-        _facingRight = cursor.X > cx;
-        double roll = _random.NextDouble();
-        if (roll < 0.45)
+        _crumb = null;
+        _purpose = Purpose.Hide;
+
+        Rectangle search = Rel(w.Search, w);
+        (float _, float maxX) = AddressRange(w);
+        float onSearch = search.Left + Math.Min(search.Width * 0.3f, 40);
+        Idle(BunnyPoseKind.Alert, 0.25f, 0.35f); // startled
+        RunTo(maxX, AddressFeet(w), Place.Address, flee: true);
+        Enqueue(new Step { Kind = "face", Face = true });
+        Enqueue(new Step { Kind = "jump", To = new PointF(onSearch, search.Top + 1), ToPlace = Place.Search, Duration = 0.4f });
+        Enqueue(new Step { Kind = "dive", ClipY = search.Top + search.Height * 0.55f, Duration = 0.5f });
+        Enqueue(new Step { Kind = "wait", Duration = 10 + (float)_random.NextDouble() * 10 });
+
+        // Peeks out, then climbs back onto the address bar
+        Enqueue(new Step
         {
-            // Freezes, then runs off away from the mouse
-            (float minX, float maxX) = AddressRange(w);
-            float away = cursor.X > cx ? -1 : 1;
-            float target = Math.Clamp(_pos.X + away * 110 * k, minX, maxX);
-            Idle(BunnyPoseKind.Alert, 0.4f, 0.6f);
-            RunTo(target, AddressFeet(w), Place.Address, flee: true);
-            Idle(BunnyPoseKind.Alert, 0.8f, 1.5f);
-        }
-        else if (roll < 0.75)
-        {
-            Idle(BunnyPoseKind.Alert, 1.2f, 2.2f); // stands up and stares
-        }
-        else
-        {
-            Idle(BunnyPoseKind.Sniff, 1.2f, 2); // curious
-        }
+            Kind = "emerge",
+            To = new PointF(onSearch, search.Top + 1),
+            ToPlace = Place.Search,
+            ClipY = search.Top + search.Height * 0.55f,
+            Face = false,
+            Duration = 1.2f
+        });
+        Idle(BunnyPoseKind.Alert, 1, 1.5f);
+        Enqueue(new Step { Kind = "jump", To = new PointF(maxX, AddressFeet(w)), ToPlace = Place.Address, Duration = 0.5f });
     }
 
     private void UpdateIdleMotions(float dt)
@@ -677,7 +1044,10 @@ internal sealed class BunnyCompanion : IDisposable
     {
         _timer.Stop();
         _timer.Dispose();
+        SetHook(false);
         _layer.Dispose();
+        _crumbLayer.Dispose();
         _frame?.Dispose();
+        _crumbFrame?.Dispose();
     }
 }

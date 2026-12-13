@@ -12,8 +12,15 @@ internal static class TopSection
 {
     public const string GalleryPath = "::{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}";
 
-    /// <summary>One row. <see cref="AcceptsDrops"/>: dropped files go into it (only the Recycle Bin, which deletes them).</summary>
-    public sealed record Item(string Id, string Name, string Path, bool AcceptsDrops);
+    /// <summary>The shell's My Documents (its parent is the Desktop, so the address shows "My Documents", not "user › Documents").</summary>
+    public const string MyDocumentsPath = "::{450D8FBA-AD25-11D0-98A8-0800361B1103}";
+
+    /// <summary>
+    /// One row. <see cref="AcceptsDrops"/>: dropped files go into it (only the Recycle Bin, which
+    /// deletes them). <see cref="FolderPath"/>: the file-system folder behind a shell name (My
+    /// Documents), for matching the folder a tab shows and for copying or moving files into it.
+    /// </summary>
+    public sealed record Item(string Id, string Name, string Path, bool AcceptsDrops, string? FolderPath = null);
 
     private static readonly string[] DefaultOrder = { "Home", "Gallery", "RecycleBin", "Desktop", "Downloads", "Documents" };
 
@@ -39,7 +46,8 @@ internal static class TopSection
             new("RecycleBin", "Recycle Bin", Favorites.RecycleBinPath, true),
             new("Desktop", "Desktop", string.IsNullOrEmpty(desktop) ? System.IO.Path.Combine(userProfile, "Desktop") : desktop, false),
             new("Downloads", "Downloads", downloads, false),
-            new("Documents", "Documents", string.IsNullOrEmpty(documents) ? System.IO.Path.Combine(userProfile, "Documents") : documents, false)
+            new("Documents", "My Documents", MyDocumentsPath, false,
+                string.IsNullOrEmpty(documents) ? System.IO.Path.Combine(userProfile, "Documents") : documents)
         };
 
         return items.ToDictionary(i => i.Id, StringComparer.OrdinalIgnoreCase);
@@ -84,10 +92,11 @@ internal static class TopSection
 
     /// <summary>File-system paths of the folder rows (Desktop, Downloads, Documents), shown or not.</summary>
     public static IEnumerable<string> FolderPaths =>
-        new[] { "Desktop", "Downloads", "Documents" }.Select(id => Items[id].Path);
+        new[] { "Desktop", "Downloads", "Documents" }.Select(id => Items[id].FolderPath ?? Items[id].Path);
 
     /// <summary>True when a shown row points to <paramref name="path"/>.</summary>
-    public static bool IsShownPath(string? path) => Visible.Any(i => Favorites.SamePath(i.Path, path));
+    public static bool IsShownPath(string? path) =>
+        Visible.Any(i => Favorites.SamePath(i.Path, path) || Favorites.SamePath(i.FolderPath, path));
 
     /// <summary>True when a shown row points to <paramref name="path"/> and dropped files go into it.</summary>
     public static bool AcceptsDrops(string? path) => Visible.Any(i => i.AcceptsDrops && Favorites.SamePath(i.Path, path));

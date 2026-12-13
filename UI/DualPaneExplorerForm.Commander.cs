@@ -22,8 +22,7 @@ internal sealed partial class DualPaneExplorerForm
         _rightFilesPane.ShowActionStrip(_isSplitEnabled);
 
         // In split mode each pane has its own address, search, navigation and command buttons, so
-        // the window's address row and command bar go; Split and Preview move into the title bar,
-        // next to the gear
+        // the window's address row and command bar go (Split and Preview stay in the title bar)
         _topNavRow.Visible = !_isSplitEnabled;
         _topNavDivider.Visible = !_isSplitEnabled;
         _commandBarRow.Visible = !_isSplitEnabled;
@@ -48,43 +47,22 @@ internal sealed partial class DualPaneExplorerForm
     // Where Search options / Close search sit in the window's command bar (after View)
     private int _searchButtonsHomeIndex;
 
-    /// <summary>
-    /// Puts Split and Preview in the title bar after the gear (split mode) or back at the right end
-    /// of the window's command bar.
-    /// </summary>
-    private void PlaceWindowCommands()
-    {
-        if (_isSplitEnabled)
-        {
-            if (_splitBtn.Parent != _titleTabBar)
-            {
-                _titleTabBar.Controls.AddRange([_splitBtn, _previewBtn]);
-            }
-        }
-        else if (_splitBtn.Parent != _rightCommandFlow)
-        {
-            _rightCommandFlow.Controls.AddRange([_splitBtn, _previewBtn]);
-        }
+    private void PlaceWindowCommands() => LayoutTitleBarCommands();
 
-        LayoutTitleBarCommands();
-    }
-
-    /// <summary>Left edge of the title bar's buttons (gear, and Split, Preview in split mode).</summary>
+    /// <summary>Left edge of the title bar's buttons (gear, Split, Preview).</summary>
     private int TitleBarCommandsLeft => _gearBtn is { Parent: not null } gear ? gear.Left - 6 : int.MaxValue;
 
-    /// <summary>Lines up the gear (and in split mode Split and Preview after it) right before Minimize.</summary>
+    /// <summary>Lines up Split, Preview and the gear right before Minimize.</summary>
     private void LayoutTitleBarCommands()
     {
-        if (_gearBtn is null)
+        if (_gearBtn is null || _splitBtn is null)
         {
             return;
         }
 
         const int captionButtonsWidth = 46 * 3;
         int x = _titleTabBar.Width - captionButtonsWidth - 8;
-        Control[] buttons = _splitBtn.Parent == _titleTabBar
-            ? [_previewBtn, _splitBtn, _gearBtn]
-            : [_gearBtn];
+        Control[] buttons = [_previewBtn, _splitBtn, _gearBtn];
         foreach (Control button in buttons)
         {
             x -= button.Width;

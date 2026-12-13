@@ -6,8 +6,9 @@ namespace Explorer2.UI;
 /// <summary>
 /// Drop target of a Favorites list. Folders and files dragged from anywhere are added as shortcuts
 /// where the insertion line shows (or into the group under the mouse); a Favorites entry dragged
-/// within the lists is moved. Dropped onto the middle of a folder shortcut, the items go into that
-/// folder (copy / move, handled by the folder itself as in the folder tree).
+/// within the lists is moved. Dropped onto the middle of a folder entry with Ctrl held, the items are
+/// copied into the folder it points to; with Alt held, moved there (handled by the folder itself, as
+/// in the folder tree). Files dropped on the Recycle Bin row are deleted.
 /// </summary>
 [ComVisible(true)]
 internal sealed class FavoritesDropTarget : ShellBrowserInterop.IDropTarget
@@ -89,8 +90,8 @@ internal sealed class FavoritesDropTarget : ShellBrowserInterop.IDropTarget
         {
             // Into the folder: the folder copies or moves the items itself
             _view.DragLeft();
-            pdwEffect = allowed;
-            hr = _folderTarget.Drop(pDataObj, grfKeyState, pt, ref pdwEffect);
+            (uint keys, pdwEffect) = ForFolder(grfKeyState, allowed);
+            hr = _folderTarget.Drop(pDataObj, keys, pt, ref pdwEffect);
             ReleaseFolder();
         }
         else if (effect != DROPEFFECT_NONE)
@@ -108,22 +109,47 @@ internal sealed class FavoritesDropTarget : ShellBrowserInterop.IDropTarget
         return hr;
     }
 
+    private const uint MK_SHIFT = 0x4, MK_CONTROL = 0x8, MK_ALT = 0x20;
+
+    /// <summary>Ctrl or Alt held: a drop on a folder entry copies (Ctrl) or moves (Alt) into the folder.</summary>
+    private static bool IsTransfer(uint keys) => (keys & (MK_CONTROL | MK_ALT)) != 0;
+
+    /// <summary>
+    /// What the folder's own drop target is told: Alt (which means "create shortcut" to the shell)
+    /// becomes Shift, the shell's move; Ctrl stays the shell's copy. Only that effect is allowed.
+    /// </summary>
+    private static (uint Keys, uint Allowed) ForFolder(uint keys, uint allowed)
+    {
+        if ((keys & MK_ALT) != 0)
+        {
+            return ((keys & ~(MK_ALT | MK_CONTROL)) | MK_SHIFT, allowed & DROPEFFECT_MOVE);
+        }
+
+        if ((keys & MK_CONTROL) != 0)
+        {
+            return (keys, allowed & DROPEFFECT_COPY);
+        }
+
+        return (keys, allowed); // the Recycle Bin
+    }
+
     private int Over(uint grfKeyState, NativeMethods.POINT pt, ref uint pdwEffect)
     {
         uint allowed = pdwEffect;
         Point screen = new(pt.X, pt.Y);
-        (FavoritesViewDropAction action, string? folder) = Plan(screen);
+        (FavoritesViewDropAction action, string? folder) = _view.DragOverAt(screen, _external, IsTransfer(grfKeyState));
 
         uint effect;
         if (action == FavoritesViewDropAction.IntoFolder && folder is not null && _external)
         {
+            (uint folderKeys, uint folderAllowed) = ForFolder(grfKeyState, allowed);
             if (!string.Equals(folder, _folderTargetPath, StringComparison.OrdinalIgnoreCase))
             {
                 LeaveFolder();
                 _folderTarget = BindDropTarget(folder);
                 _folderTargetPath = folder;
-                effect = allowed;
-                if (_folderTarget is null || _folderTarget.DragEnter(_dataObject, grfKeyState, pt, ref effect) != S_OK)
+                effect = folderAllowed;
+                if (_folderTarget is null || _folderTarget.DragEnter(_dataObject, folderKeys, pt, ref effect) != S_OK)
                 {
                     ReleaseFolder();
                     effect = DROPEFFECT_NONE;
@@ -131,8 +157,8 @@ internal sealed class FavoritesDropTarget : ShellBrowserInterop.IDropTarget
             }
             else if (_folderTarget is not null)
             {
-                effect = allowed;
-                _folderTarget.DragOver(grfKeyState, pt, ref effect);
+                effect = folderAllowed;
+                _folderTarget.DragOver(folderKeys, pt, ref effect);
             }
             else
             {
@@ -167,8 +193,6 @@ internal sealed class FavoritesDropTarget : ShellBrowserInterop.IDropTarget
         pdwEffect = effect;
         return S_OK;
     }
-
-    private (FavoritesViewDropAction, string?) Plan(Point screen) => _view.DragOverAt(screen, _external);
 
     private void LeaveFolder()
     {

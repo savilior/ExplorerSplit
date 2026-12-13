@@ -49,6 +49,9 @@ internal sealed class FavoritesView : Control
         public RowKind Kind;
         public FavoriteNode? Node;
         public string? Path;
+
+        /// <summary>A fixed row's file-system folder when <see cref="Path"/> is a shell name (My Documents).</summary>
+        public string? MatchPath;
         public string? FixedName;
 
         /// <summary>Id of a fixed row (see <see cref="TopSection"/>).</summary>
@@ -207,7 +210,7 @@ internal sealed class FavoritesView : Control
         {
             foreach (TopSection.Item item in TopSection.Visible)
             {
-                _rows.Add(new Row { Kind = RowKind.Fixed, Path = item.Path, FixedName = item.Name, FixedId = item.Id });
+                _rows.Add(new Row { Kind = RowKind.Fixed, Path = item.Path, MatchPath = item.FolderPath, FixedName = item.Name, FixedId = item.Id });
             }
         }
 
@@ -274,7 +277,7 @@ internal sealed class FavoritesView : Control
     {
         RowKind.Group => row.Node!.Name ?? "Group",
         RowKind.Hint => _isTopList ? "Drag folders here" : "Empty - drag folders here",
-        RowKind.Fixed => FavoritesShellInfo.Get(row.Path!) is { Exists: true } fixedInfo && !fixedInfo.DisplayName.StartsWith("::", StringComparison.Ordinal)
+        RowKind.Fixed => row.MatchPath is null && FavoritesShellInfo.Get(row.Path!) is { Exists: true } fixedInfo && !fixedInfo.DisplayName.StartsWith("::", StringComparison.Ordinal)
             ? fixedInfo.DisplayName
             : row.FixedName!,
         _ => !string.IsNullOrWhiteSpace(row.Node!.Name) ? row.Node.Name! : FavoritesShellInfo.Get(row.Path!).DisplayName
@@ -301,7 +304,10 @@ internal sealed class FavoritesView : Control
 
     private int TextLeft(int level) => Scale(40 + level * 20);
 
-    private int RowTop(int index) => _padTop + index * _rowHeight - _scrollY;
+    /// <summary>Bottom of the fixed top rows: they never scroll, only the favorites under them do.</summary>
+    private int FixedBottom => _isTopList ? _padTop + _fixedCount * _rowHeight : 0;
+
+    private int RowTop(int index) => _padTop + index * _rowHeight - (index < _fixedCount ? 0 : _scrollY);
 
     private Rectangle RowRect(int index) => new(0, RowTop(index), ClientSize.Width, _rowHeight);
 
@@ -321,13 +327,18 @@ internal sealed class FavoritesView : Control
 
     private int RowAt(int y)
     {
+        if (y < FixedBottom)
+        {
+            return y < _padTop ? -1 : (y - _padTop) / _rowHeight;
+        }
+
         if (y < _padTop - _scrollY)
         {
             return -1;
         }
 
         int index = (y - _padTop + _scrollY) / _rowHeight;
-        return index >= 0 && index < _rows.Count ? index : -1;
+        return index >= _fixedCount && index < _rows.Count ? index : -1;
     }
 
     /// <summary>Screen rectangle of a row (where its flyout is anchored).</summary>
@@ -359,10 +370,16 @@ internal sealed class FavoritesView : Control
             return;
         }
 
-        int top = _padTop + index * _rowHeight;
-        if (top < _scrollY)
+        if (index < _fixedCount)
         {
-            _scrollY = top;
+            Invalidate(); // the fixed rows are always in view
+            return;
+        }
+
+        int top = _padTop + index * _rowHeight;
+        if (top - _scrollY < FixedBottom)
+        {
+            _scrollY = top - FixedBottom;
         }
         else if (top + _rowHeight > _scrollY + ClientSize.Height)
         {
@@ -380,9 +397,10 @@ internal sealed class FavoritesView : Control
             return Rectangle.Empty;
         }
 
-        int track = ClientSize.Height - 4;
-        int thumb = Math.Max(Scale(24), track * ClientSize.Height / Math.Max(1, ContentHeight));
-        int top = 2 + (track - thumb) * _scrollY / Math.Max(1, MaxScroll);
+        // The bar runs beside the scrolling part only (under the fixed rows)
+        int track = ClientSize.Height - FixedBottom - 4;
+        int thumb = Math.Max(Scale(24), track * (ClientSize.Height - FixedBottom) / Math.Max(1, ContentHeight - FixedBottom));
+        int top = FixedBottom + 2 + (track - thumb) * _scrollY / Math.Max(1, MaxScroll);
         int width = _thumbHot || _thumbDragOffset >= 0 ? Scale(6) : Scale(3);
         return new Rectangle(ClientSize.Width - width - 2, top, width, thumb);
     }
@@ -404,7 +422,8 @@ internal sealed class FavoritesView : Control
     /// <summary>Highlights the first visible row showing <paramref name="path"/>; false when none does.</summary>
     public bool SelectPath(string? path)
     {
-        int index = path is null ? -1 : _rows.FindIndex(r => r.Path is not null && Favorites.SamePath(r.Path, path));
+        int index = path is null ? -1 : _rows.FindIndex(r =>
+            (r.Path is not null && Favorites.SamePath(r.Path, path)) || Favorites.SamePath(r.MatchPath, path));
         if (index != _caret)
         {
             _caret = index;
@@ -499,22 +518,33 @@ internal sealed class FavoritesView : Control
         _glyphFont ??= CreateGlyphFont();
 
         bool showChevrons = _mouseInside || Focused || !_isTopList || DraggedNode is not null || _drop.Action != FavoritesViewDropAction.None;
-        for (int i = 0; i < _rows.Count; i++)
+
+        // The scrolling favorites first, then the fixed rows over them (a favorite scrolled up goes under them)
+        for (int pass = 0; pass < 2; pass++)
         {
-            Rectangle row = RowRect(i);
-            if (row.Bottom < e.ClipRectangle.Top || row.Top > e.ClipRectangle.Bottom)
+            if (pass == 1 && FixedBottom > 0)
             {
-                continue;
+                using SolidBrush back = new(_bgColor);
+                g.FillRectangle(back, 0, 0, ClientSize.Width, FixedBottom);
             }
 
-            PaintRow(g, i, row, showChevrons);
+            for (int i = pass == 0 ? _fixedCount : 0; i < (pass == 0 ? _rows.Count : _fixedCount); i++)
+            {
+                Rectangle row = RowRect(i);
+                if (row.Bottom < e.ClipRectangle.Top || row.Top > e.ClipRectangle.Bottom || (pass == 0 && row.Bottom <= FixedBottom))
+                {
+                    continue;
+                }
+
+                PaintRow(g, i, row, showChevrons);
+            }
         }
 
         if (_isTopList && FixedRowCount > 0 && _rows.Count > FixedRowCount)
         {
             // Dividers as File Explorer draws them between the navigation pane's groups
             using Pen divider = new(_dividerColor, 1f);
-            int y = RowTop(FixedRowCount) - 1;
+            int y = FixedBottom - 1;
             if (y > 1)
             {
                 g.DrawLine(divider, Scale(12), y, ClientSize.Width - Scale(12), y);
@@ -531,7 +561,7 @@ internal sealed class FavoritesView : Control
         if (_drop.Action == FavoritesViewDropAction.Insert)
         {
             int x = TextLeft(_drop.LineLevel) - Scale(22);
-            int y = _drop.LineY - _scrollY;
+            int y = _drop.LineY <= FixedBottom ? _drop.LineY : Math.Max(FixedBottom, _drop.LineY - _scrollY);
             using Pen line = new(_accentColor, 2f);
             g.DrawLine(line, x, y, ClientSize.Width - Scale(8), y);
             using SolidBrush dot = new(_accentColor);
@@ -683,9 +713,9 @@ internal sealed class FavoritesView : Control
 
         if (_thumbDragOffset >= 0)
         {
-            int track = ClientSize.Height - 4;
+            int track = ClientSize.Height - FixedBottom - 4;
             int thumb = ThumbRect().Height;
-            int top = e.Y - _thumbDragOffset - 2;
+            int top = e.Y - _thumbDragOffset - FixedBottom - 2;
             _scrollY = track - thumb <= 0 ? 0 : top * MaxScroll / (track - thumb);
             ClampScroll();
             Invalidate();
@@ -1375,16 +1405,19 @@ internal sealed class FavoritesView : Control
             return default;
         }
 
-        int top = _padTop + index * _rowHeight;
-        bool after = (client.Y + _scrollY - top) / (double)_rowHeight > 0.5;
+        bool after = (client.Y - RowTop(index)) / (double)_rowHeight > 0.5;
         int at = after ? index + 1 : index;
         return new DropPlan(FavoritesViewDropAction.Insert, null, at, _padTop + at * _rowHeight - (at == FixedRowCount ? 1 : 0), 0, -1);
     }
 
     // ---------------------------------------------------------------- dropping (called by FavoritesDropTarget)
 
-    /// <summary>Where a drop at <paramref name="client"/> would go. <paramref name="folderDrop"/>: the drag can go into a folder.</summary>
-    private DropPlan PlanDrop(Point client, bool external)
+    /// <summary>
+    /// Where a drop at <paramref name="client"/> would go. <paramref name="transfer"/> (Ctrl or Alt
+    /// held): dropped on the middle of a folder entry, the items are copied or moved into that folder
+    /// instead of being added as links.
+    /// </summary>
+    private DropPlan PlanDrop(Point client, bool external, bool transfer)
     {
         if (DraggedFixedId is not null)
         {
@@ -1404,16 +1437,18 @@ internal sealed class FavoritesView : Control
 
         Row row = _rows[index];
         int top = _padTop + index * _rowHeight;
-        double rel = (client.Y + _scrollY - top) / (double)_rowHeight;
+        double rel = (client.Y - RowTop(index)) / (double)_rowHeight;
 
         switch (row.Kind)
         {
             case RowKind.Hint:
                 return Valid(new DropPlan(FavoritesViewDropAction.Insert, _group, 0, top, 0, -1));
             case RowKind.Fixed:
-                // Files dropped on the Recycle Bin are deleted, as in File Explorer; the other top rows take no drops
+                // Files dropped on the Recycle Bin are deleted, as in File Explorer; with Ctrl / Alt
+                // the folder rows (Desktop, Downloads, Documents) take a copy / move; else no drops
                 bool lastFixed = index == FixedRowCount - 1;
-                if (external && dragged is null && TopSection.AcceptsDrops(row.Path) && (!lastFixed || rel <= 0.75))
+                bool intoFixed = TopSection.AcceptsDrops(row.Path) || (transfer && Directory.Exists(row.MatchPath ?? row.Path));
+                if (external && dragged is null && intoFixed && (!lastFixed || rel <= 0.75))
                 {
                     return new DropPlan(FavoritesViewDropAction.IntoFolder, null, 0, 0, 0, index);
                 }
@@ -1440,6 +1475,13 @@ internal sealed class FavoritesView : Control
                         : Valid(new DropPlan(FavoritesViewDropAction.Insert, row.OwnerGroup, row.IndexInOwner + 1, top + _rowHeight, row.Level, -1));
                 }
 
+                // Ctrl / Alt on a folder link: copy / move the files into the folder it points to
+                if (transfer && external && dragged is null && row.Kind == RowKind.Shortcut &&
+                    FavoritesShellInfo.Get(row.Path!) is { IsFolder: true, Exists: true })
+                {
+                    return new DropPlan(FavoritesViewDropAction.IntoFolder, null, 0, 0, 0, index);
+                }
+
                 return Valid(new DropPlan(FavoritesViewDropAction.IntoGroup, target, target.Children?.Count ?? 0, 0, 0, index));
         }
 
@@ -1456,14 +1498,14 @@ internal sealed class FavoritesView : Control
     }
 
     /// <summary>Shows where the drop would go; returns the plan and starts the flyout of a group held under the mouse.</summary>
-    internal (FavoritesViewDropAction Action, string? FolderPath) DragOverAt(Point screen, bool external)
+    internal (FavoritesViewDropAction Action, string? FolderPath) DragOverAt(Point screen, bool external, bool transfer = false)
     {
         Point client = PointToClient(screen);
 
         // Scroll when held near the top or bottom edge
         if (HasScroll)
         {
-            if (client.Y < Scale(14))
+            if (client.Y >= FixedBottom && client.Y < FixedBottom + Scale(14))
             {
                 ScrollBy(-_rowHeight / 2);
             }
@@ -1473,7 +1515,7 @@ internal sealed class FavoritesView : Control
             }
         }
 
-        DropPlan plan = PlanDrop(client, external);
+        DropPlan plan = PlanDrop(client, external, transfer);
         if (!plan.Equals(_drop))
         {
             _drop = plan;
@@ -1499,7 +1541,7 @@ internal sealed class FavoritesView : Control
             _dragHoverRow = -1;
         }
 
-        string? folder = plan.Action == FavoritesViewDropAction.IntoFolder ? _rows[plan.RowIndex].Path : null;
+        string? folder = plan.Action == FavoritesViewDropAction.IntoFolder ? _rows[plan.RowIndex].MatchPath ?? _rows[plan.RowIndex].Path : null;
         return (plan.Action, folder);
     }
 

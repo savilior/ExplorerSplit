@@ -158,7 +158,7 @@ A new window starts with the keyboard in the file list.
 
 ### Favorites
 
-The top of the navigation pane shows fixed rows: **Home**, **Gallery**, the **Recycle Bin** (drop files on it to delete them, right-click → **Empty Recycle Bin**), **Desktop**, **Downloads** and **Documents**. Drag them to change their order; turn each on or off with **Navigation Pane Top Section...** in **...** → **Preferences**. Under a divider come your **Favorites**, in place of File Explorer's Quick access pins. The first time it starts with a copy of your Quick access pins; after that it is Explorer2's own list (Quick access itself is never changed). It is saved in `%APPDATA%\Explorer2\favorites.json` and shared by all Explorer2 windows.
+The top of the navigation pane shows fixed rows: **Home**, **Gallery**, the **Recycle Bin** (drop files on it to delete them, right-click → **Empty Recycle Bin**), **Desktop**, **Downloads** and **My Documents** (it opens as My Documents, not under your user folder). They stay in place when the Favorites under them scroll. Drag them to change their order; turn each on or off with **Navigation Pane Top Section...** in **...** → **Preferences**. Under a divider come your **Favorites**, in place of File Explorer's Quick access pins. The first time it starts with a copy of your Quick access pins; after that it is Explorer2's own list (Quick access itself is never changed). It is saved in `%APPDATA%\Explorer2\favorites.json` and shared by all Explorer2 windows.
 
 Favorites are links: adding, moving or removing them never touches the folders and files themselves. A link to a folder can hold nested links. Below the Favorites, the folder tree lists the sources (OneDrive, This PC, Network), folded.
 
@@ -170,6 +170,7 @@ Favorites are links: adding, moving or removing them never touches the folders a
 | See a group's contents, or a link's nested links | Rest the mouse on it: they open to the side and close when the mouse leaves (each level opens right below its row, indented, like a tree). Click its arrow to open it in place instead (a group also opens on a click) |
 | Add folders or files | Drag them from anywhere onto the list (a line shows where they go), or right-click them in the files or the folder tree → **Pin to Favorites** |
 | Nest links in a group or a folder link | Drop onto the middle of it. Hold the drag over one that already has entries and its flyout opens, to drop at an exact place there (or in a deeper flyout) |
+| Copy or move files into a favorite's folder | Drag them onto the middle of the folder's row holding **Ctrl** (copy) or **Alt** (move); the files go into the folder it points to. Also on Desktop, Downloads and My Documents at the top |
 | Reorder, or move into / out of a group or link | Drag the favorite (also into and out of the side flyouts) |
 | Make a group | Right-click → **New group** (or **New group inside** on a group) |
 | Rename / remove | Right-click → **Rename** (**F2**) / **Unpin from Favorites** (**Del**). Removing a favorite never touches the folder or file itself |
@@ -181,7 +182,7 @@ A favorite whose folder or file can't be found (moved, deleted, drive not connec
 
 Toggle with **Ctrl+Shift+S** (changeable in **...** → **Preferences**) or the **Split** button. **Tab** switches between the left and right pane; **Ctrl+Shift+E** goes to the navigation pane and **Tab** comes back to the active pane.
 
-Each pane has its own address bar (breadcrumbs) and search box, and under them a strip with **New** | **Back**, **Forward**, **Up**, **Refresh** | **Cut**, **Copy**, **Paste**, **Rename**, **Share**, **Delete** | **Sort**, **View** | **See more** (…) for that pane (a click also makes it the active pane), so you can copy in one pane and paste in the other. In a narrow pane, Sort, View and New show just their icons. While a pane shows search results, **Search options** and **Close search** appear at the end of its strip. The window's own address row and command bar are hidden in split mode; **Split** and **Preview** move to the title bar, next to the gear; **Ctrl+L**, **Alt+D** and **Ctrl+F** go to the active pane's address bar or search box.
+Each pane has its own address bar (breadcrumbs) and search box, and under them a strip with **New** | **Back**, **Forward**, **Up**, **Refresh** | **Cut**, **Copy**, **Paste**, **Rename**, **Share**, **Delete** | **Sort**, **View** | **See more** (…) for that pane (a click also makes it the active pane), so you can copy in one pane and paste in the other. In a narrow pane, Sort, View and New show just their icons. While a pane shows search results, **Search options** and **Close search** appear at the end of its strip. The window's own address row and command bar are hidden in split mode (**Split** and **Preview** are always in the title bar, next to the gear); **Ctrl+L**, **Alt+D** and **Ctrl+F** go to the active pane's address bar or search box.
 
 | Key | Action |
 |---|---|
@@ -241,7 +242,7 @@ Explorer2 only watches which window is in front and then types the path into the
 
 ### Preview pane
 
-Click **Preview** in the command bar (in the title bar in split mode). It uses the same preview handlers as File Explorer. Office does not preview files downloaded from the internet until they are unblocked (file **Properties → Unblock**).
+Click **Preview** in the title bar, next to the gear. It uses the same preview handlers as File Explorer. Office does not preview files downloaded from the internet until they are unblocked (file **Properties → Unblock**).
 
 ### Preferences
 
@@ -255,12 +256,12 @@ Every window has the settings under **...** → **Preferences**.
 | **Always Use Details View & Group: None** | Forces Details view without grouping in every folder |
 | **Enable Title Bar Toggle Button** | Shows a split button on native File Explorer windows |
 | **Favorites in Navigation Pane** | On (default): the navigation pane shows Explorer2's [Favorites](#favorites). Off: File Explorer's Quick access pins. Open windows reopen in place to show it |
-| **Navigation Pane Top Section...** | Turns each top row (Home, Gallery, Recycle Bin, Desktop, Downloads, Documents) on or off. Open windows update at once; drag the rows in the pane to reorder them |
+| **Navigation Pane Top Section...** | Turns each top row (Home, Gallery, Recycle Bin, Desktop, Downloads, My Documents) on or off. Open windows update at once; drag the rows in the pane to reorder them |
 | **Ask Before F5 Copy / F6 Move** | On (default): F5/F6 ask for the destination. Off (also set by **Don't ask again** in that dialog): they copy/move straight to the other pane. Windows still asks before overwriting, and Ctrl+Z undoes |
 | **Hotkey** | Changes the split-mode hotkey (default **Ctrl+Shift+S**) |
 | **Default Right-Pane Path** | What the right pane opens: same folder as the left, Home, or a custom folder |
 | **Theme** | **Use Windows Setting** (default), **Light** or **Dark**. Applies at once: open windows reopen in place with the same tabs and folders. Optional color themes: **Pastel Pink**, **Pastel Pistachio**, **Pastel Banana**, **Pastel Lavender**, **Pastel Mix** (pink, banana and mint bands), **Slick**, **Space**, **80's**, **Green Screen** and **Sepia** color Explorer2's title bar, tabs, address and command bars, pane strips, status bar and menus; the file list and navigation tree stay Windows' light or dark. **Customize...** opens the theme editor: start from any theme, pick six colors (title bar and tabs, address row and status bar, command bar, boxes, text, accent), a light or dark file list and a **title bar ornament** (a pattern behind the tabs: **None**, **Leaves** (an engraved vine), **Greek Key** (a meander frieze), **Floral** (a painted flowering branch with a bird) or **Stars**), watch a drawn window change as you pick, then **Apply** or **Save** under a name. Some built-in themes come with one: Space has Stars, Pastel Pistachio Leaves, Sepia Greek Key, Pastel Pink Floral. Saving under a built-in theme's name changes that theme (**Reset colors** brings the original back). **Copy code** / **Paste code** share a theme, ornament included, as one line of text |
-| **Bunny Companion** | Off by default. A painted bunny lives on top of the address bar: it hops about, grooms, sniffs, stands up to look around, naps every few minutes and now and then hops up onto a tab. Sometimes it peers down, dives into the search box like a burrow, pops up at the bottom of the window, hops across stopping to rub its chin on the resize bars, and climbs back out of the search box. Its attention comes and goes: sometimes it notices the mouse, standing up, running off or sniffing curiously. Clicks pass through it. Its pictures are in the `Bunny` folder (see `docs/bunny-art.md`) |
+| **Bunny Companion** | Off by default. A painted bunny lives on top of the address bar: it hops about, grooms, sniffs, stands up to look around, naps every few minutes and now and then hops up onto a tab. Sometimes it peers down, dives into the search box like a burrow, pops up at the bottom of the window, hops across stopping to rub its chin on the resize bars, and climbs back out of the search box. It turns to look at the mouse when it comes near, and stands up on its hind legs when the mouse is above it. Click to its left or right, at its feet, to drop a treat (a black crumb): it hops over and eats it. Click it to wake it from a nap; double-click it and it runs into the search box and hides for a while. Other clicks pass through it. Its pictures are in the `Bunny` folder (see `docs/bunny-art.md`) |
 | **Run at Windows Startup** | Starts Explorer2 in the background when you sign in |
 
 Settings are stored in `%APPDATA%\Explorer2\settings.json`.

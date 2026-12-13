@@ -375,6 +375,26 @@ internal sealed partial class DualPaneExplorerForm
         // =====================================================================
         // Breadcrumb Address Bar Rendering & Interaction (Matching Native Explorer)
         // =====================================================================
+        /// <summary>The part of <paramref name="path"/> below the Documents folder ("" for Documents itself), or null when it isn't in it.</summary>
+        private static string? MyDocumentsRelative(string path)
+        {
+            string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments).TrimEnd(Path.DirectorySeparatorChar);
+            if (string.IsNullOrEmpty(documents))
+            {
+                return null;
+            }
+
+            string trimmed = path.TrimEnd(Path.DirectorySeparatorChar);
+            if (trimmed.Equals(documents, StringComparison.OrdinalIgnoreCase))
+            {
+                return "";
+            }
+
+            return trimmed.StartsWith(documents + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                ? trimmed[(documents.Length + 1)..]
+                : null;
+        }
+
         private void RebuildBreadcrumbs(ExplorerTabInstance? tab)
         {
             _breadcrumbs.Clear();
@@ -401,6 +421,17 @@ internal sealed partial class DualPaneExplorerForm
                      path.Equals("This PC", StringComparison.OrdinalIgnoreCase))
             {
                 rawParts.Add(("This PC", "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}"));
+            }
+            else if (MyDocumentsRelative(path) is { } inDocuments)
+            {
+                // The Documents folder and the folders in it start at My Documents, not "This PC › C: › Users › name"
+                rawParts.Add(("My Documents", Core.TopSection.MyDocumentsPath));
+                string running = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                foreach (string part in inDocuments.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    running = Path.Combine(running, part);
+                    rawParts.Add((part, running));
+                }
             }
             else if (path.Contains(Path.DirectorySeparatorChar) || (path.Length >= 2 && path[1] == ':'))
             {
