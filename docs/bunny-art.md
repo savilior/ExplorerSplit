@@ -23,6 +23,7 @@ the app trims each picture to the bunny and uses one scale for all, taken from `
 | `lookdown-1.png` | sitting at an edge, peering down over it | optional |
 | `chin-1.png` | rubbing its chin on something in front of it | optional |
 | `sleep-1.png`, `sleep-2.png` | curled up loaf, eyes closed, ears laid back; 2 is breathing in | optional |
+| `pet-1.png`, `pet-2.png` | lying flat and blissful while its head is stroked; 2 is breathing in | optional (falls back to the sleep pictures) |
 
 Missing poses fall back to `sit.png` (or `sit-blink.png` for sleep). Numbered frames play in order.
 

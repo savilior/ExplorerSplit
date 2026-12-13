@@ -101,7 +101,8 @@ internal static class BunnySprites
     private static Frame? Pick(BunnyPose pose)
     {
         PoseFrames sit = _poses!["sit"];
-        PoseFrames? own = Find(pose.Kind);
+        // Petted, it lies down as it does asleep, unless there are pictures of its own (pet.png)
+        PoseFrames? own = Find(pose.Kind) ?? (pose.Kind == BunnyPoseKind.Pet ? Find(BunnyPoseKind.Sleep) : null);
         PoseFrames set = own is { Numbered.Count: > 0 } ? own : sit;
 
         if (pose.EyesClosed || (pose.Kind == BunnyPoseKind.Sleep && own is null))
@@ -121,7 +122,7 @@ internal static class BunnySprites
         float t = pose.Kind switch
         {
             BunnyPoseKind.Groom => pose.PawLift,
-            BunnyPoseKind.Sleep => pose.ZPhase,
+            BunnyPoseKind.Sleep or BunnyPoseKind.Pet => pose.ZPhase,
             BunnyPoseKind.Sniff => pose.NoseUp ? 1 : 0,
             _ => 0
         };

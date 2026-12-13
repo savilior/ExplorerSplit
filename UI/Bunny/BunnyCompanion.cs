@@ -16,6 +16,8 @@ namespace Explorer2.UI.Bunny;
 /// <item>A click to its left or right, at its feet, drops a treat (a crumb) there: it hops over and
 /// eats it. A click on it wakes it when it sleeps; a double-click sends it running into the search
 /// box, where it hides for a while.</item>
+/// <item>Stroking its head with the pointer, a few times back and forth: it lies down, eyes closed,
+/// and soon hearts spatter up from it while the strokes go on.</item>
 /// </list>
 /// It is a click-through layered window owned by the Explorer2 window, so it never takes the focus,
 /// and hides with the window. Clicks are seen by a mouse hook, set only while the pointer is over the
@@ -70,7 +72,7 @@ internal sealed class BunnyCompanion : IDisposable
     private Step? _step;
 
     /// <summary>Why the steps in the queue are there: only its own routine gives way to the mouse.</summary>
-    private enum Purpose { Routine, Wake, Treat, Hide }
+    private enum Purpose { Routine, Wake, Treat, Hide, Pet }
 
     private Purpose _purpose = Purpose.Routine;
 
@@ -83,6 +85,14 @@ internal sealed class BunnyCompanion : IDisposable
     private float _crumbEaten;
     private readonly TourLayer _crumbLayer = new(topMost: false);
     private Bitmap? _crumbFrame;
+
+    // Petting: how much the pointer has stroked its head lately (device px, fading), where the
+    // pointer was last tick, how long since the last stroke while petted, and the hearts
+    private float _strokes;
+    private Point _lastCursor = Cursor.Position;
+    private float _sinceStroke;
+    private float _heartIn;
+    private readonly List<BunnyHeart> _hearts = new();
 
     // Where the bunny's picture was last shown on screen (for hit testing clicks)
     private Point _frameAt;
@@ -151,6 +161,8 @@ internal sealed class BunnyCompanion : IDisposable
         }
 
         UpdateWatch(dt, world);
+        UpdatePetting(dt, world);
+        UpdateHearts(dt);
 
         if (_step is null)
         {
@@ -269,6 +281,10 @@ internal sealed class BunnyCompanion : IDisposable
 
             g.ScaleTransform(k, k);
             BunnyArt.Draw(g, pose);
+            if (_hearts.Count > 0)
+            {
+                BunnyArt.DrawHearts(g, _hearts);
+            }
         }
 
         _frameAt = new Point(window.X + (int)_pos.X, window.Y + (int)top);
@@ -638,6 +654,13 @@ internal sealed class BunnyCompanion : IDisposable
                     : new BunnyPose(BunnyPoseKind.Sit, _facingRight, EarTilt: _twitch * 0.5f, EyesClosed: _blink > 0,
                         NoseUp: (int)(_clock * 6) % 3 == 0), float.NaN, false);
 
+            case "pet":
+                // Leans into the hand for a moment, then lies down, eyes closed, breathing slowly
+                // (UpdatePetting ends the step once the strokes stop)
+                return (s.Elapsed < 0.45f
+                    ? new BunnyPose(BunnyPoseKind.Sit, _facingRight, EyesClosed: true, HeadBob: 1.2f, EarTilt: -10)
+                    : new BunnyPose(BunnyPoseKind.Pet, _facingRight, EyesClosed: true, ZPhase: _clock / 2.4f % 1f), float.NaN, false);
+
             case "eat":
             {
                 // Nibbling the treat: head down, nodding as it chews; the crumb shrinks, then is gone
@@ -761,6 +784,115 @@ internal sealed class BunnyCompanion : IDisposable
         _step = new Step { Kind = "watch", Duration = float.MaxValue, Started = true, From = _pos };
     }
 
+    // ---- petting ------------------------------------------------------------------------------
+
+    /// <summary>Where hearts start on the canvas (facing right): over the lying bunny's head.</summary>
+    private static readonly PointF HeartsFrom = new(50, 49);
+
+    /// <summary>
+    /// The pointer stroking its head (moving over the top of the bunny, with or without a button
+    /// down) a few times in a row: it lies down, eyes closed, and after a while hearts start to
+    /// spatter up from it while the strokes go on. A few seconds after they stop it gets up,
+    /// stretches and grooms. Not while it hides or goes for a treat.
+    /// </summary>
+    private void UpdatePetting(float dt, BunnyHabitat w)
+    {
+        Point cursor = Cursor.Position;
+        float moved = Math.Min(Math.Abs(cursor.X - _lastCursor.X) + Math.Abs(cursor.Y - _lastCursor.Y) * 0.5f, Px(40));
+        _lastCursor = cursor;
+        _strokes *= MathF.Exp(-dt * 0.9f);
+
+        bool onBunny = _layer.Visible && _frame is not null && OnBunny(cursor) && OverOurWindow(cursor);
+        if (_step is { Kind: "pet" } pet)
+        {
+            _sinceStroke = onBunny && moved > Px(1) ? 0 : _sinceStroke + dt;
+            if (pet.Elapsed > 1.6f && _sinceStroke < 1.2f && (_heartIn -= dt) <= 0)
+            {
+                SpawnHearts();
+            }
+
+            if (_sinceStroke > 3.5f)
+            {
+                // Gets up: a stretch and a quick groom, then back to its routine
+                _step = null;
+                _plan.Clear();
+                _purpose = Purpose.Wake;
+                Idle(BunnyPoseKind.Alert, 1, 1.4f, eyesHalf: true);
+                Idle(BunnyPoseKind.Groom, 1.5f, 2.5f);
+                Idle(BunnyPoseKind.Sit, 1, 2);
+            }
+
+            return;
+        }
+
+        // Its head: the bunny's picture above its lower body
+        bool onHead = onBunny && cursor.Y < _frameAt.Y + (BunnyArt.FeetY - 14) * K;
+        bool pettable = _place == Place.Address && _purpose is not (Purpose.Hide or Purpose.Treat) &&
+                        (_step is null || _step is { Kind: "idle" or "watch" or "face" or "wake" or "run", Flee: false });
+        if (!onHead || !pettable)
+        {
+            return;
+        }
+
+        _strokes += moved;
+        if (_strokes < Px(80))
+        {
+            return;
+        }
+
+        _strokes = 0;
+        _sinceStroke = 0;
+        _heartIn = 0;
+        _plan.Clear();
+        _purpose = Purpose.Pet;
+        _sinceSleep = 0;
+        _watchAbove = false;
+        _pos = new PointF(_pos.X, AddressFeet(w)); // a hop under way lands on the spot
+        _step = new Step { Kind = "pet", Duration = float.MaxValue };
+    }
+
+    /// <summary>A little burst of one to three hearts from its head.</summary>
+    private void SpawnHearts()
+    {
+        _heartIn = 0.35f + (float)_random.NextDouble() * 0.4f;
+        float side = _facingRight ? 1 : -1;
+        float x = _facingRight ? HeartsFrom.X : BunnyArt.CanvasSize - HeartsFrom.X;
+        int count = 1 + _random.Next(3);
+        for (int i = 0; i < count; i++)
+        {
+            _hearts.Add(new BunnyHeart
+            {
+                X = x + (float)(_random.NextDouble() * 6 - 3),
+                Y = HeartsFrom.Y + (float)(_random.NextDouble() * 4 - 2),
+                Vx = side * (float)(_random.NextDouble() * 22 - 8),
+                Vy = -(16 + (float)_random.NextDouble() * 12),
+                Life = 1.2f + (float)_random.NextDouble() * 0.7f,
+                Size = 4.5f + (float)_random.NextDouble() * 2.5f,
+                Tilt = (float)(_random.NextDouble() * 36 - 18)
+            });
+        }
+    }
+
+    private void UpdateHearts(float dt)
+    {
+        for (int i = _hearts.Count - 1; i >= 0; i--)
+        {
+            BunnyHeart h = _hearts[i];
+            h.Age += dt;
+            if (h.Age >= h.Life)
+            {
+                _hearts.RemoveAt(i);
+                continue;
+            }
+
+            // Floats up, slowing, swaying a little
+            h.X += (h.Vx + MathF.Sin(h.Age * 7 + h.Tilt) * 4) * dt;
+            h.Y += h.Vy * dt;
+            h.Vx *= 0.97f;
+            h.Vy *= 0.985f;
+        }
+    }
+
     // ---- clicks (seen by a low-level mouse hook while the pointer is over the window) ----------
 
     private enum ClickTarget { None, Bunny, Beside }
@@ -848,10 +980,7 @@ internal sealed class BunnyCompanion : IDisposable
             return ClickTarget.None;
         }
 
-        // Only where this window is the one under the pointer (not a menu or another window over it)
-        IntPtr under = WindowFromPoint(at);
-        IntPtr root = under == IntPtr.Zero ? IntPtr.Zero : GetAncestor(under, 2 /* GA_ROOT */);
-        if (root != _host.Handle && root != _layer.Handle)
+        if (!OverOurWindow(at))
         {
             return ClickTarget.None;
         }
@@ -873,6 +1002,14 @@ internal sealed class BunnyCompanion : IDisposable
         bool band = at.Y >= feet - Px(22) && at.Y <= feet + Px(3);
         bool beside = Math.Abs(at.X - cx) <= Px(170) && at.X >= w.Address.Left + Px(4) && at.X <= w.Address.Right - Px(4);
         return band && beside ? ClickTarget.Beside : ClickTarget.None;
+    }
+
+    /// <summary>True when this window is the one under <paramref name="at"/> (not a menu or another window over it).</summary>
+    private bool OverOurWindow(Point at)
+    {
+        IntPtr under = WindowFromPoint(at);
+        IntPtr root = under == IntPtr.Zero ? IntPtr.Zero : GetAncestor(under, 2 /* GA_ROOT */);
+        return root == _host.Handle || root == _layer.Handle;
     }
 
     /// <summary>True when <paramref name="at"/> is on the bunny's picture (or within a few pixels of it).</summary>

@@ -11,7 +11,21 @@ internal enum BunnyPoseKind
     Alert,
     Sleep,
     LookDown, // peering down over an edge
-    Chin      // rubbing its chin on something (marking it as its own)
+    Chin,     // rubbing its chin on something (marking it as its own)
+    Pet       // lying flat, eyes closed, while its head is stroked
+}
+
+/// <summary>A heart floating up from a petted bunny, in canvas units (not mirrored).</summary>
+internal sealed class BunnyHeart
+{
+    public float X;
+    public float Y;
+    public float Vx;
+    public float Vy;
+    public float Age;
+    public float Life;
+    public float Size;
+    public float Tilt;
 }
 
 /// <summary>One frame of the bunny: the pose plus the small motions that animate it.</summary>
@@ -114,6 +128,9 @@ internal static class BunnyArt
             case BunnyPoseKind.Sleep:
                 DrawSleep(g, pose, ink, fine);
                 break;
+            case BunnyPoseKind.Pet:
+                DrawSleep(g, pose, ink, fine, z: false);
+                break;
             default:
                 DrawSit(g, pose, ink, fine);
                 break;
@@ -212,7 +229,7 @@ internal static class BunnyArt
         DrawHead(g, pose, ink, fine, 38.5f, 16.5f, -6, earAngle: 4);
     }
 
-    private static void DrawSleep(Graphics g, BunnyPose pose, Pen ink, Pen fine)
+    private static void DrawSleep(Graphics g, BunnyPose pose, Pen ink, Pen fine, bool z = true)
     {
         DrawTail(g, ink, 9, 43);
 
@@ -222,7 +239,59 @@ internal static class BunnyArt
         DrawHaunch(g, fine, 11, 38.5f, 21, 11.5f);
         Foot(g, ink, fine, 41, 46, 10, 4.5f);
         DrawHead(g, pose with { EyesClosed = true }, ink, fine, 46, 40.5f, 10, earAngle: -80);
-        DrawZ(g, pose.ZPhase);
+        if (z)
+        {
+            DrawZ(g, pose.ZPhase);
+        }
+    }
+
+    /// <summary>
+    /// Hearts on the canvas (canvas units, drawn after the bunny): each pops in a little over size,
+    /// settles, and fades out over the last part of its life.
+    /// </summary>
+    public static void DrawHearts(Graphics g, IEnumerable<BunnyHeart> hearts)
+    {
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        foreach (BunnyHeart h in hearts)
+        {
+            float p = h.Age / h.Life;
+            float pop = h.Age < 0.12f ? h.Age / 0.12f * 1.3f : 1 + 0.3f * Math.Max(0, 1 - (h.Age - 0.12f) / 0.15f);
+            int alpha = p < 0.55f ? 255 : (int)(255 * Math.Max(0, (1 - p) / 0.45f));
+            if (alpha <= 0 || pop <= 0)
+            {
+                continue;
+            }
+
+            GraphicsState state = g.Save();
+            g.TranslateTransform(h.X, h.Y);
+            g.RotateTransform(h.Tilt);
+            g.ScaleTransform(h.Size * pop, h.Size * pop);
+
+            using GraphicsPath heart = new();
+            heart.AddBezier(0, 0.45f, -0.15f, 0.3f, -0.5f, 0.1f, -0.5f, -0.15f);
+            heart.AddBezier(-0.5f, -0.15f, -0.5f, -0.42f, -0.18f, -0.52f, 0, -0.26f);
+            heart.AddBezier(0, -0.26f, 0.18f, -0.52f, 0.5f, -0.42f, 0.5f, -0.15f);
+            heart.AddBezier(0.5f, -0.15f, 0.5f, 0.1f, 0.15f, 0.3f, 0, 0.45f);
+            heart.CloseFigure();
+
+            using (LinearGradientBrush fill = new(new RectangleF(-0.5f, -0.5f, 1, 1),
+                       Color.FromArgb(alpha, 250, 132, 156), Color.FromArgb(alpha, 222, 58, 96), 90f))
+            {
+                g.FillPath(fill, heart);
+            }
+
+            using (Pen edge = new(Color.FromArgb(alpha * 3 / 4, 160, 40, 72), 0.9f / h.Size))
+            {
+                g.DrawPath(edge, heart);
+            }
+
+            using (SolidBrush shine = new(Color.FromArgb(alpha * 4 / 5, 255, 255, 255)))
+            {
+                g.FillEllipse(shine, -0.33f, -0.3f, 0.16f, 0.12f);
+            }
+
+            g.Restore(state);
+        }
     }
 
     /// <summary>A small "z" drifting up and fading over a sleeping bunny.</summary>
