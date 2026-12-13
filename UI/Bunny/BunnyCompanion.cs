@@ -16,8 +16,8 @@ namespace Explorer2.UI.Bunny;
 /// <item>A click to its left or right, at its feet, drops a treat (a crumb) there: it hops over and
 /// eats it. A click on it wakes it when it sleeps; a double-click sends it running into the search
 /// box, where it hides for a while.</item>
-/// <item>Stroking its head with the pointer, a few times back and forth: it lies down, eyes closed,
-/// and soon hearts spatter up from it while the strokes go on.</item>
+/// <item>Patting: dragging on its head with the left button down lays it down at once, eyes closed;
+/// after a while of stroking, hearts spatter up from it while the strokes go on.</item>
 /// </list>
 /// It is a click-through layered window owned by the Explorer2 window, so it never takes the focus,
 /// and hides with the window. Clicks are seen by a mouse hook, set only while the pointer is over the
@@ -86,10 +86,17 @@ internal sealed class BunnyCompanion : IDisposable
     private readonly TourLayer _crumbLayer = new(topMost: false);
     private Bitmap? _crumbFrame;
 
-    // Petting: how much the pointer has stroked its head lately (device px, fading), where the
-    // pointer was last tick, how long since the last stroke while petted, and the hearts
-    private float _strokes;
+    // Patting: the left button held after a press on the bunny (seen by the mouse hook), where and
+    // whether on its head, and whether this press laid it down; where the pointer was last tick;
+    // how long it has been stroked, since the pointer last moved and since the button was let go;
+    // and the hearts
+    private bool _pressed;
+    private bool _pressOnHead;
+    private bool _pressPetted;
+    private Point _pressAt;
     private Point _lastCursor = Cursor.Position;
+    private float _strokeTime;
+    private float _sinceMove;
     private float _sinceStroke;
     private float _heartIn;
     private readonly List<BunnyHeart> _hearts = new();
@@ -790,23 +797,39 @@ internal sealed class BunnyCompanion : IDisposable
     private static readonly PointF HeartsFrom = new(50, 49);
 
     /// <summary>
-    /// The pointer stroking its head (moving over the top of the bunny, with or without a button
-    /// down) a few times in a row: it lies down, eyes closed, and after a while hearts start to
-    /// spatter up from it while the strokes go on. A few seconds after they stop it gets up,
-    /// stretches and grooms. Not while it hides or goes for a treat.
+    /// Patting: the left button pressed on its head and dragged. It lies down at once, eyes closed,
+    /// and lets you stroke it; after about two seconds of stroking, hearts start to spatter up from
+    /// it while the strokes go on. A few seconds after the button is let go it gets up, stretches
+    /// and grooms. Not while it hides or goes for a treat. A press that isn't dragged stays a click.
     /// </summary>
     private void UpdatePetting(float dt, BunnyHabitat w)
     {
         Point cursor = Cursor.Position;
-        float moved = Math.Min(Math.Abs(cursor.X - _lastCursor.X) + Math.Abs(cursor.Y - _lastCursor.Y) * 0.5f, Px(40));
+        float moved = Math.Abs(cursor.X - _lastCursor.X) + Math.Abs(cursor.Y - _lastCursor.Y);
         _lastCursor = cursor;
-        _strokes *= MathF.Exp(-dt * 0.9f);
 
-        bool onBunny = _layer.Visible && _frame is not null && OnBunny(cursor) && OverOurWindow(cursor);
-        if (_step is { Kind: "pet" } pet)
+        if (_step is { Kind: "pet" })
         {
-            _sinceStroke = onBunny && moved > Px(1) ? 0 : _sinceStroke + dt;
-            if (pet.Elapsed > 1.6f && _sinceStroke < 1.2f && (_heartIn -= dt) <= 0)
+            if (_pressed)
+            {
+                _sinceStroke = 0;
+                if (moved > Px(1))
+                {
+                    _strokeTime += dt;
+                    _sinceMove = 0;
+                }
+                else
+                {
+                    _sinceMove += dt; // a hand resting on it: it stays down, no hearts
+                }
+            }
+            else
+            {
+                _sinceStroke += dt;
+                _sinceMove += dt;
+            }
+
+            if (_strokeTime > 2f && _sinceMove < 0.5f && (_heartIn -= dt) <= 0)
             {
                 SpawnHearts();
             }
@@ -825,22 +848,18 @@ internal sealed class BunnyCompanion : IDisposable
             return;
         }
 
-        // Its head: the bunny's picture above its lower body
-        bool onHead = onBunny && cursor.Y < _frameAt.Y + (BunnyArt.FeetY - 14) * K;
+        // Pressed on its head and dragged a few pixels: it lies down right away
+        bool dragged = Math.Abs(cursor.X - _pressAt.X) + Math.Abs(cursor.Y - _pressAt.Y) > Px(4);
         bool pettable = _place == Place.Address && _purpose is not (Purpose.Hide or Purpose.Treat) &&
                         (_step is null || _step is { Kind: "idle" or "watch" or "face" or "wake" or "run", Flee: false });
-        if (!onHead || !pettable)
+        if (!_pressed || !_pressOnHead || !dragged || !pettable)
         {
             return;
         }
 
-        _strokes += moved;
-        if (_strokes < Px(80))
-        {
-            return;
-        }
-
-        _strokes = 0;
+        _pressPetted = true;
+        _strokeTime = 0;
+        _sinceMove = 0;
         _sinceStroke = 0;
         _heartIn = 0;
         _plan.Clear();
@@ -939,6 +958,7 @@ internal sealed class BunnyCompanion : IDisposable
             UnhookWindowsHookEx(_hook);
             _hook = IntPtr.Zero;
             _swallowUp = false;
+            _pressed = false; // the release won't be seen
         }
     }
 
@@ -954,6 +974,17 @@ internal sealed class BunnyCompanion : IDisposable
             if (message == WM_LBUTTONUP && _swallowUp)
             {
                 _swallowUp = false;
+                if (_pressed)
+                {
+                    // On the bunny, a click acts on the release, unless the press became a pat
+                    _pressed = false;
+                    if (!_pressPetted)
+                    {
+                        Point pressAt = _pressAt;
+                        _host.BeginInvoke(() => OnClick(ClickTarget.Bunny, pressAt));
+                    }
+                }
+
                 return new IntPtr(1);
             }
 
@@ -961,6 +992,16 @@ internal sealed class BunnyCompanion : IDisposable
             {
                 Point at = new(Marshal.ReadInt32(lParam), Marshal.ReadInt32(lParam, 4));
                 ClickTarget target = HitTest(at);
+                if (target == ClickTarget.Bunny)
+                {
+                    _swallowUp = true;
+                    _pressed = true;
+                    _pressPetted = _step is { Kind: "pet" }; // patting on: never a click (two pats aren't a double-click)
+                    _pressAt = at;
+                    _pressOnHead = at.Y < _frameAt.Y + (BunnyArt.FeetY - 14) * K; // above its lower body
+                    return new IntPtr(1);
+                }
+
                 if (target != ClickTarget.None)
                 {
                     _swallowUp = true;
