@@ -1,32 +1,41 @@
 # Reddit post
 
-For r/Windows11, r/software, r/productivity and similar. Check each subreddit's self-promotion rules and flair first (`where-to-post.md`), and post to one subreddit at a time, a few days apart. Don't cross-post the same text everywhere on the same day.
+For r/Windows11, r/software and similar. Check each subreddit's self-promotion rules and flair first (`where-to-post.md`), and post to one subreddit at a time, a few days apart.
 
-**Attach:** a 15-second GIF or short video. Split mode on, mark three files with Space, press F5 and confirm the copy to the other pane, then rest the mouse on a Favorites group so its flyout opens.
+**Attach:** a short video or a 4-image gallery (see the shot list in `README.md`): split mode with F5, a Favorites flyout, a theme with its ornament, and the bunny being patted.
 
 ## Title
 
-I wanted Windows File Explorer with two panes side by side and Total Commander-style keys, without giving up the native file views, so I built Explorer2 (free, open source)
+I made a two-pane File Explorer for Windows, with nested Favorites, custom themes with drawn ornaments, and a bunny that lives on the address bar
 
 ## Body
 
-Copying files between two folders in File Explorer usually means two windows arranged side by side. I wanted one window with two panes, but I didn't want to give up Explorer's own file list, context menus, thumbnails and search. So Explorer2 hosts the real Windows shell view in every tab and adds things around it.
+I wanted File Explorer with two folders side by side in one window, so copying files doesn't mean juggling two windows. While building it, I also wanted it to be nice to spend a day in. So Explorer2 is a serious file manager that doesn't take itself too seriously.
 
-What it adds:
+It hosts the real Windows shell view in every tab, so the file list, right-click menus, thumbnails, previews and search are Explorer's own. Here's what it adds.
 
-- **Split mode (Ctrl+Shift+S):** two panes side by side, each with its own tabs, address bar and search box. Drag files or whole tabs between them.
-- **Dual-pane keys:** Space or Insert marks a file, and the arrow keys move the cursor without dropping the marks. In split mode, F5 copies and F6 moves the selection to the other pane, using Windows' own copy dialog (conflicts and Ctrl+Z undo included). F3 opens a quick viewer for images, text, hex, and PDF/Office files through the Windows previewers. F7 makes a new folder, F8 deletes to the Recycle Bin.
-- **Open/Save dialogs:** when an app shows a Windows Open or Save dialog, your last Explorer2 window comes forward in the folder you were in. Press OK and the dialog gets that folder, or the file you picked. It types the path into the dialog's file-name box like you would; nothing is injected into the other app.
-- **Favorites instead of Quick access pins:** groups, and groups inside groups, that open to the side when you rest the mouse on them. Ctrl-drop or Alt-drop files onto a favorite folder to copy or move them into it.
-- **Optional:** open folders and Win+E in Explorer2 (Win+Shift+E still opens the regular Explorer), color themes with a theme editor, and a built-in guided tour with a voice that plays in a separate demo window, so your files aren't touched.
+**Two panes, one window.** Ctrl+Shift+S splits the window, and each pane gets its own tabs, address bar and search box. Drag files or whole tabs across. Mark files with Space, then F5 copies and F6 moves them to the other pane through Windows' own copy dialog, with undo. F3 is a quick viewer, F7 makes a new folder, F8 deletes to the Recycle Bin.
 
-And for no practical reason there's an optional bunny that lives on the address bar. It hops around, naps, dives into the search box, and lies down if you pat its head.
+**Workflows that save steps.**
+- When any app shows an Open or Save dialog, your Explorer2 window comes forward in the folder you're already in. Press OK and the dialog gets it.
+- A recent-folders list sits on the address bar, and a right-click on the taskbar icon lists your Favorites.
+- "Sync other pane" sends the other pane to the folder you're in.
+- Optionally, folders and Win+E open in Explorer2.
 
-It's free and MIT-licensed. The standalone download is a single exe with .NET included; it runs on Windows 10 (2004 or later) and Windows 11, x64.
+**Favorites instead of pinned folders.**
+- Make groups, and groups inside groups. Rest the mouse on one and it opens to the side.
+- Drag anything onto the list to add it.
+- Hold Ctrl or Alt while dropping files on a favorite folder to copy or move them into it.
+- Favorites are just links: removing one never touches the folder.
+
+**Themes with ornaments.** Ten color themes, from pastels to Space, 80's and Green Screen. Some come with a drawn ornament behind the tabs: a star field, a leafy vine, a Greek-key frieze, or a flowering branch with a little bird. The theme editor lets you pick your own colors and ornament and watch a preview change as you go. You can share a theme as one line of text.
+
+**And a bunny.** It's optional and off by default. It lives on top of the address bar, hops around, grooms, naps, and sometimes dives into the search box like a burrow. Click beside it to drop a treat and it hops over to eat. Double-click it and it hides. Press on its head and stroke, and it lies down and little hearts come up.
+
+It's free and open source (MIT). The download is a single exe with .NET included, for Windows 10 (2004 or later) and Windows 11. A built-in guided tour shows everything in a few minutes, in a demo window that doesn't touch your files.
 
 Download: https://github.com/savilior/ExplorerSplit/releases/latest
-Source: https://github.com/savilior/ExplorerSplit
 
 It isn't code-signed yet, so SmartScreen will say "Windows protected your PC" the first time. Click More info, then Run anyway.
 
-I'd love feedback, especially on what's missing for your daily file work.
+I'd love to hear what you'd want in it, and theme codes are very welcome.

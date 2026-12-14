@@ -1,19 +1,25 @@
 # YouTuber / reviewer outreach email
 
-Send to one person at a time, with their name and one sentence about a video of theirs you actually watched. Fill in the GIF link before sending.
+Send to one person at a time, with their name and one sentence about a video of theirs you actually watched. Fill in the video link before sending.
 
-**Subject:** A free, open-source two-pane File Explorer for your next Windows utilities roundup
+**Subject:** A two-pane File Explorer with custom themes and a bunny, for your next Windows roundup
 
 Hi [Name],
 
 [One sentence about a specific video of theirs, e.g. "Your PowerToys roundup is how I found FancyZones."]
 
-I made Explorer2, a free, open-source (MIT) replacement for Windows File Explorer. It hosts the real Windows shell views, so context menus, previews and search work the same as in Explorer. On top it adds two panes side by side in one window, each with its own tabs and address bar; dual-pane keys (Space to mark, F5 to copy and F6 to move to the other pane); Favorites in groups that open to the side when you rest the mouse on them; and Open/Save dialogs that let you pick the folder in Explorer2 instead.
+I made Explorer2, a free, open-source (MIT) replacement for Windows File Explorer that's both practical and a bit whimsical. It hosts Explorer's real file views, so menus, previews and search work the same, and adds:
 
-A 15-second demo: [GIF link]
+- **Two panes in one window**, each with its own tabs and address bar. Mark files with Space, then F5 copies or F6 moves them to the other pane.
+- **Favorites instead of pinned folders:** groups, and groups inside groups, that open to the side when you rest the mouse on them. You can drop files on one to copy or move them into that folder.
+- **Workflows that save steps:** Open/Save dialogs in other apps let you pick the folder in Explorer2 instead, and Win+E can open it.
+- **Themes with ornaments:** ten color themes (pastels, Space, 80's, Green Screen...), some with a drawn ornament behind the tabs, such as a vine, a Greek-key frieze, or a flowering branch with a bird. A theme editor lets viewers make their own and share it as one line of text.
+- **A bunny companion** that lives on the address bar. It hops around, naps, burrows into the search box, eats treats you drop, and lies down with little hearts when you pat its head. It's optional, but it makes for a good closing shot.
+
+A short demo: [video link]
 Download (a single standalone exe, Windows 10 and 11): https://github.com/savilior/ExplorerSplit/releases/latest
 
-It has a built-in guided tour with a voice that shows the main features in a few minutes, in a demo window that doesn't touch your files. For the video, there's also an optional bunny that hops around the address bar and lies down when you pat it.
+There's also a built-in guided tour with a voice that shows the main features in a few minutes, in a demo window that doesn't touch your files.
 
 One note so it doesn't surprise you: it isn't code-signed yet, so SmartScreen asks for "More info → Run anyway" the first time.
 

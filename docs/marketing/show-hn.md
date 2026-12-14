@@ -19,6 +19,9 @@ Some technical details:
 - The guided tour drives a separate demo instance with its own settings, on sample folders under %TEMP%. It draws its own cursor and sends no real input, so your mouse stays yours while it plays. The narration is pre-recorded offline with Kokoro (an open neural TTS model) and ships as small MP3s; edited or translated lines fall back to a Windows voice.
 - "Replace default File Explorer" is opt-in: it sets the Folder/Directory open command under HKCU and catches new File Explorer windows, so Win+E opens Explorer2. Win+Shift+E still opens the native one.
 
-Also an optional bunny that lives on the address bar, which you can pat. It isn't very technical, but it was the most fun part to make.
+Beyond the two panes, I wanted it to be pleasant to live in:
+- Favorites replace the pinned folders: nested groups that open to the side on hover, and Ctrl/Alt-dropping files on a favorite copies or moves them into its folder.
+- Themes carry an ornament drawn in GDI+ behind the tabs: a vine, a Greek-key frieze, a flowering branch with a bird, or stars. A theme editor shares themes as one line of text.
+- An optional bunny lives on the address bar. It runs a small behavior loop: it hops, naps, burrows into the search box, eats treats you click down, and lies down with hearts when you stroke its head. It's not useful at all, and it was the most fun part to make.
 
 Release zips (one standalone exe with .NET included) are on the GitHub releases page. It isn't code-signed yet, so SmartScreen will warn on first run. Happy to answer questions about hosting the shell views, or to hear what's missing.
