@@ -38,4 +38,6 @@ Download: https://github.com/savilior/ExplorerSplit/releases/latest
 
 It isn't code-signed yet, so SmartScreen will say "Windows protected your PC" the first time. Click More info, then Run anyway.
 
+A fair warning: I built it for myself first, so until today I've been the only one eating my own dog food (or should I say bunny pellets). It's my daily file manager, but it hasn't met many other PCs yet. Expect a rough edge or two, and please tell me what breaks.
+
 I'd love to hear what you'd want in it, and theme codes are very welcome.

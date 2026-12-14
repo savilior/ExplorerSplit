@@ -13,6 +13,8 @@ A Windows 11 File Explorer replacement with **tabs, a side-by-side split view an
 **[⬇ Download Explorer2 1.5.0](https://github.com/savilior/ExplorerSplit/releases/download/v1.5.0/Explorer2-v1.5.0-win-x64-standalone.zip)** (76 MB): one `Explorer2.exe` with .NET included, for Windows 10 (2004 or later) and 11, x64. Extract it to a permanent folder and run it. Other downloads and older versions are on the [Releases page](https://github.com/savilior/ExplorerSplit/releases/latest).
 
 > **SmartScreen:** Explorer2 isn't code-signed yet, so the first run may show *"Windows protected your PC"*. Click **More info → Run anyway**. The source is all here, and each release lists the SHA-256 of its zips.
+>
+> **Fair warning:** I built Explorer2 for myself first, so up to now I've been the only one eating my own dog food (or should I say bunny pellets). It's my daily file manager, but it hasn't met many other PCs yet. If something breaks, please [open an issue](https://github.com/savilior/ExplorerSplit/issues).
 
 ## Why Explorer2
 

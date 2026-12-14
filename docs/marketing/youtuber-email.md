@@ -21,7 +21,7 @@ Download (a single standalone exe, Windows 10 and 11): https://github.com/savili
 
 There's also a built-in guided tour with a voice that shows the main features in a few minutes, in a demo window that doesn't touch your files.
 
-One note so it doesn't surprise you: it isn't code-signed yet, so SmartScreen asks for "More info → Run anyway" the first time.
+Two notes so nothing surprises you. It isn't code-signed yet, so SmartScreen asks for "More info → Run anyway" the first time. And I built it for myself first, so until now I've been the only one eating my own dog food (or should I say bunny pellets). It's my daily file manager, but it's young.
 
 If it fits a roundup, great; if not, no worries. Thanks for reading.
 

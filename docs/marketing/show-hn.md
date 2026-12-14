@@ -24,4 +24,4 @@ Beyond the two panes, I wanted it to be pleasant to live in:
 - Themes carry an ornament drawn in GDI+ behind the tabs: a vine, a Greek-key frieze, a flowering branch with a bird, or stars. A theme editor shares themes as one line of text.
 - An optional bunny lives on the address bar. It runs a small behavior loop with more in it than it first shows. Finding everything it does is up to you; I'm curious who finds them all. It's not useful at all, and it was the most fun part to make.
 
-Release zips (one standalone exe with .NET included) are on the GitHub releases page. It isn't code-signed yet, so SmartScreen will warn on first run. Happy to answer questions about hosting the shell views, or to hear what's missing.
+Release zips (one standalone exe with .NET included) are on the GitHub releases page. It isn't code-signed yet, so SmartScreen will warn on first run. And a fair warning: I built it for myself first, so until today I've been the only one eating my own dog food (or should I say bunny pellets). It's my daily driver, but it hasn't met many other machines yet. Happy to answer questions about hosting the shell views, or to hear what's missing.
