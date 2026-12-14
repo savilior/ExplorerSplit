@@ -27,7 +27,7 @@ Tags:
 - tabs
 - windows-explorer
 ReleaseNotes: |-
-  Each split pane gets its own address bar, search box and navigation buttons; window commands move to a title-bar gear menu; My Documents opens your own documents folder (with Change location...); Ctrl/Alt-drop onto a favorite copies or moves files into it; title-bar ornaments belong to the theme; the bunny companion can be patted.
+  Each split pane gets its own address bar, search box and navigation buttons; window commands move to a title-bar gear menu; My Documents opens your own documents folder (with Change location...); Ctrl/Alt-drop onto a favorite copies or moves files into it; title-bar ornaments belong to the theme; the bunny companion has new things to discover.
 ReleaseNotesUrl: https://github.com/savilior/ExplorerSplit/releases/tag/v1.5.0
 Documentations:
 - DocumentLabel: README
