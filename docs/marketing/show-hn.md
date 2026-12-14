@@ -22,6 +22,6 @@ Some technical details:
 Beyond the two panes, I wanted it to be pleasant to live in:
 - Favorites replace the pinned folders: nested groups that open to the side on hover, and Ctrl/Alt-dropping files on a favorite copies or moves them into its folder.
 - Themes carry an ornament drawn in GDI+ behind the tabs: a vine, a Greek-key frieze, a flowering branch with a bird, or stars. A theme editor shares themes as one line of text.
-- An optional bunny lives on the address bar. It runs a small behavior loop: it hops, naps, burrows into the search box, eats treats you click down, and lies down with hearts when you stroke its head. It's not useful at all, and it was the most fun part to make.
+- An optional bunny lives on the address bar. It runs a small behavior loop with more in it than it first shows; I'll leave the rest for you to find. It's not useful at all, and it was the most fun part to make.
 
 Release zips (one standalone exe with .NET included) are on the GitHub releases page. It isn't code-signed yet, so SmartScreen will warn on first run. Happy to answer questions about hosting the shell views, or to hear what's missing.

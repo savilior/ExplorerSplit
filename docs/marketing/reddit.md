@@ -30,7 +30,7 @@ It hosts the real Windows shell view in every tab, so the file list, right-click
 
 **Themes with ornaments.** Ten color themes, from pastels to Space, 80's and Green Screen. Some come with a drawn ornament behind the tabs: a star field, a leafy vine, a Greek-key frieze, or a flowering branch with a little bird. The theme editor lets you pick your own colors and ornament and watch a preview change as you go. You can share a theme as one line of text.
 
-**And a bunny.** It's optional and off by default. It lives on top of the address bar, hops around, grooms, naps, and sometimes dives into the search box like a burrow. Click beside it to drop a treat and it hops over to eat. Double-click it and it hides. Press on its head and stroke, and it lies down and little hearts come up.
+**And a bunny.** It's optional (Preferences → Bunny Companion) and lives on top of the address bar. It goes about its own business, and it notices you. What it does when you get closer, or try a few things, is yours to find out.
 
 It's free and open source (MIT). The download is a single exe with .NET included, for Windows 10 (2004 or later) and Windows 11. A built-in guided tour shows everything in a few minutes, in a demo window that doesn't touch your files.
 

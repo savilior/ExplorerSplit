@@ -21,12 +21,12 @@ All three drafts and the README expect `docs/demo.gif`.
 
 ## Selling points, in this order
 
-The drafts lead with these: two panes (the main feature), then workflows that save steps, Favorites instead of pinned folders, themes with ornaments and the theme editor, and the bunny. The tone is a serious file manager that doesn't take itself too seriously.
+The drafts lead with these: two panes (the main feature), then workflows that save steps, Favorites instead of pinned folders, themes with ornaments and the theme editor, and the bunny. The tone is a serious file manager that doesn't take itself too seriously. The bunny is a teaser: hint that it has behaviors to find out, and never list them.
 
 For Reddit and YouTubers, record four short clips (3–5 s each) or screenshots in addition to the GIF:
 1. Split mode: mark with Space, F5, files land in the other pane.
 2. Favorites: rest on a group, the nested flyout opens; Ctrl-drop a file onto a favorite folder.
 3. Themes: switch Space → Pastel Pink → Sepia so the ornament changes; a second in the theme editor.
-4. Bunny: it hops, dives into the search box, then gets patted and hearts come up. A good last shot.
+4. Bunny: just a glimpse, such as it hopping along the address bar and turning to look at the pointer. Don't show the hidden behaviors (treats, the burrow, patting, hiding); the posts hint that there's more to find, and the clip shouldn't give it away.
 - Tools: ScreenToGif (free) records a window region and exports GIF or MP4.
 - Then in `README.md` remove the comment markers around the `docs/demo.gif` line.
