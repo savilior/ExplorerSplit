@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+
+PackageIdentifier: savilior.Explorer2
+PackageVersion: 1.5.0
+PackageLocale: en-US
+Publisher: Savvy
+PublisherUrl: https://github.com/savilior
+PublisherSupportUrl: https://github.com/savilior/ExplorerSplit/issues
+Author: Savvy
+PackageName: Explorer2
+PackageUrl: https://github.com/savilior/ExplorerSplit
+License: MIT
+LicenseUrl: https://github.com/savilior/ExplorerSplit/blob/main/LICENSE
+Copyright: Copyright (c) 2026 Savvy
+ShortDescription: A Windows File Explorer replacement with tabs, a side-by-side split view and dual-pane keyboard control, built on the native shell views.
+Description: |-
+  Explorer2 hosts the real Windows shell view in every tab, so file lists, context menus, thumbnails, previews and search behave like File Explorer.
+  It adds a split mode with two panes side by side (each with its own tabs, address bar and search box), dual-pane keys (Space/Insert marking, F5 copy and F6 move to the other pane, F3 quick viewer, F7 new folder, F8 delete), Favorites in nested groups, picking files and folders for other apps' Open/Save dialogs, color themes and a guided tour.
+  It can optionally open folders and Win+E in place of File Explorer.
+Moniker: explorer2
+Tags:
+- dual-pane
+- file-explorer
+- file-manager
+- open-source
+- split-view
+- tabs
+- windows-explorer
+ReleaseNotes: |-
+  Each split pane gets its own address bar, search box and navigation buttons; window commands move to a title-bar gear menu; My Documents opens your own documents folder (with Change location...); Ctrl/Alt-drop onto a favorite copies or moves files into it; title-bar ornaments belong to the theme; the bunny companion can be patted.
+ReleaseNotesUrl: https://github.com/savilior/ExplorerSplit/releases/tag/v1.5.0
+Documentations:
+- DocumentLabel: README
+  DocumentUrl: https://github.com/savilior/ExplorerSplit#readme
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0

@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+
+PackageIdentifier: savilior.Explorer2
+PackageVersion: 1.5.0
+Platform:
+- Windows.Desktop
+MinimumOSVersion: 10.0.19041.0
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+- RelativeFilePath: Explorer2.exe
+  PortableCommandAlias: explorer2
+# Explorer2.exe reads the Tour and Bunny folders next to it, so winget puts the
+# install folder on PATH instead of linking the exe from elsewhere.
+ArchiveBinariesDependOnPath: true
+InstallModes:
+- interactive
+- silent
+UpgradeBehavior: uninstallPrevious
+ReleaseDate: 2026-12-14
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/savilior/ExplorerSplit/releases/download/v1.5.0/Explorer2-v1.5.0-win-x64-standalone.zip
+  InstallerSha256: C46C4ADE0F0422CC7B7D74251BE1618149DE0D8D1D72C1B9F5CE923723CB8E6C
+ManifestType: installer
+ManifestVersion: 1.10.0

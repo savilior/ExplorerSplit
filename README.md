@@ -2,7 +2,17 @@
 
 A Windows 11 File Explorer replacement with **tabs, a side-by-side split view and two-pane file manager keyboard control** — built on the native Windows shell, so file lists, context menus, thumbnails, drag & drop, previews and sharing all behave exactly like File Explorer.
 
-![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-blue) ![.NET](https://img.shields.io/badge/.NET-8.0-purple) ![License](https://img.shields.io/badge/license-MIT-green)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-blue) ![.NET](https://img.shields.io/badge/.NET-8.0-purple) ![License](https://img.shields.io/badge/license-MIT-green) [![Latest release](https://img.shields.io/github/v/release/savilior/ExplorerSplit)](https://github.com/savilior/ExplorerSplit/releases/latest)
+
+<!-- DEMO GIF PLACEHOLDER: record docs/demo.gif (about 15 s, under 10 MB: split mode, mark three files with
+     Space, F5 copy to the other pane, rest the mouse on a Favorites group), then remove the comment markers
+     around the next line.
+![Explorer2 in split mode: marking files, F5 copy to the other pane, a Favorites flyout](docs/demo.gif)
+-->
+
+**[⬇ Download Explorer2 1.5.0](https://github.com/savilior/ExplorerSplit/releases/download/v1.5.0/Explorer2-v1.5.0-win-x64-standalone.zip)** (76 MB): one `Explorer2.exe` with .NET included, for Windows 10 (2004 or later) and 11, x64. Extract it to a permanent folder and run it. Other downloads and older versions are on the [Releases page](https://github.com/savilior/ExplorerSplit/releases/latest).
+
+> **SmartScreen:** Explorer2 isn't code-signed yet, so the first run may show *"Windows protected your PC"*. Click **More info → Run anyway**. The source is all here, and each release lists the SHA-256 of its zips.
 
 ## Why Explorer2
 
