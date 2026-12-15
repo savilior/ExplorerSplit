@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using Explorer2.Configuration;
+using Explorer2.Core;
 using Explorer2.UI;
 
 namespace Explorer2;
@@ -32,6 +33,13 @@ internal static class Program
         string? startupFolder = args.Length > 0 && !string.IsNullOrWhiteSpace(args[0])
             ? args[0]
             : null;
+
+        // Replace Default File Explorer sends folder opens here, Control Panel pages included
+        // (Power Options from Start search, ...). Explorer2 can't show those: File Explorer gets them.
+        if (!standalone && ExplorerDetector.IsControlPanelPath(startupFolder) && TryOpenInFileExplorer(startupFolder!))
+        {
+            return;
+        }
 
         using Mutex coordinatorMutex = new(initiallyOwned: !standalone, CoordinatorMutexName, out bool createdMutex);
         bool isCoordinator = createdMutex && !standalone;
@@ -116,6 +124,35 @@ internal static class Program
             TourLauncher.Launch();
         };
         delay.Start();
+    }
+
+    /// <summary>
+    /// Opens the location in File Explorer. If File Explorer sends the same location straight back
+    /// (within a few seconds), it opens in Explorer2 instead, so the two never bounce it forever.
+    /// </summary>
+    private static bool TryOpenInFileExplorer(string path)
+    {
+        string marker = Path.Combine(Path.GetTempPath(), "Explorer2-native-handoff.txt");
+        try
+        {
+            if (File.Exists(marker) &&
+                DateTime.UtcNow - File.GetLastWriteTimeUtc(marker) < TimeSpan.FromSeconds(5) &&
+                string.Equals(File.ReadAllText(marker), path, StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(marker);
+                return false;
+            }
+
+            File.WriteAllText(marker, path);
+            string explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            using System.Diagnostics.Process? process = System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo(explorer, $"\"{path}\"") { UseShellExecute = false });
+            return process is not null;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private static bool TryForwardOpenWindowToCoordinator(string? folderPath)

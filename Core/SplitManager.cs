@@ -481,7 +481,7 @@ internal sealed class SplitManager : IDisposable
         try
         {
             string? capturedPath = ExplorerDetector.GetActiveFolderPath(explorerHwnd);
-            int[] retryDelays = [50, 100, 180];
+            int[] retryDelays = [50, 100, 180, 300, 500];
 
             for (int i = 0; i < retryDelays.Length && string.IsNullOrWhiteSpace(capturedPath); i++)
             {
@@ -494,12 +494,21 @@ internal sealed class SplitManager : IDisposable
                 capturedPath = ExplorerDetector.GetActiveFolderPath(explorerHwnd);
             }
 
-            if (NativeMethods.IsWindow(explorerHwnd))
+            if (!NativeMethods.IsWindow(explorerHwnd))
             {
-                NativeMethods.PostMessage(explorerHwnd, NativeMethods.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                return;
             }
 
-            OpenNewWindow(capturedPath ?? ExplorerDetector.StartLocation);
+            // Control Panel pages (Power Options, ...) and windows whose location can't be read
+            // (Control Panel task pages have none) stay as they are: Explorer2 can't show them.
+            if (string.IsNullOrWhiteSpace(capturedPath) || ExplorerDetector.IsControlPanelPath(capturedPath))
+            {
+                _nativeAllowed.Add(explorerHwnd);
+                return;
+            }
+
+            NativeMethods.PostMessage(explorerHwnd, NativeMethods.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+            OpenNewWindow(capturedPath);
         }
         finally
         {

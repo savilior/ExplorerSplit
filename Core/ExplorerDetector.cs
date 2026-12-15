@@ -88,6 +88,22 @@ internal static class ExplorerDetector
         int GetWindow(out IntPtr phwnd);
     }
 
+    // Control Panel (category view), All Control Panel Items, All Tasks
+    private static readonly string[] ControlPanelGuids =
+    [
+        "{26EE0668-A00A-44D7-9371-BEB064C98683}",
+        "{21EC2020-3AEA-1069-A2DD-08002B30309D}",
+        "{ED7BA470-8E54-465E-825C-99712043E01C}"
+    ];
+
+    /// <summary>
+    /// A location inside Control Panel (Power Options, Programs and Features, ...). File Explorer
+    /// shows these pages in its own window, which Explorer2 can't show, so they stay native.
+    /// </summary>
+    public static bool IsControlPanelPath(string? path) =>
+        !string.IsNullOrEmpty(path) &&
+        ControlPanelGuids.Any(guid => path.Contains(guid, StringComparison.OrdinalIgnoreCase));
+
     public static bool IsExplorerWindow(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero || !NativeMethods.IsWindow(hwnd))
