@@ -8,6 +8,9 @@
     <!-- Keep the original output folder so existing Run-at-startup / folder-handler registry entries stay valid -->
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <OutputPath>bin\$(Configuration)\net8.0-windows\</OutputPath>
+    <!-- A build sent elsewhere (-p:OutDir=...) gets its own obj folder there. Sharing obj\ let its
+         IncrementalClean delete bin\Release's runtimeconfig/deps.json, so the user's copy couldn't start. -->
+    <IntermediateOutputPath Condition="'$(OutDir)' != ''">$(OutDir)obj\</IntermediateOutputPath>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
