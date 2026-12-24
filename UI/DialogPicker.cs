@@ -29,9 +29,11 @@ internal sealed class DialogPicker : IDisposable
     private readonly bool _forceAutomatic;
     private readonly NativeMethods.WinEventDelegate _winEventDelegate;
     private readonly IntPtr _hook;
+    private readonly IntPtr _showHook;
     private readonly HotkeyWindow _hotkeyWindow;
     private readonly System.Windows.Forms.Timer _watchTimer;
     private readonly HashSet<IntPtr> _seen = [];
+    private readonly HashSet<IntPtr> _waiting = [];
     private readonly uint _ownProcessId = (uint)Environment.ProcessId;
 
     private bool _hotkeyRegistered;
@@ -68,20 +70,41 @@ internal sealed class DialogPicker : IDisposable
             0,
             0,
             NativeMethods.WINEVENT_OUTOFCONTEXT);
+
+        // A dialog can also appear without a foreground change of its own (a browser shows its
+        // dialogs from a helper process, and its main window may keep the foreground)
+        _showHook = NativeMethods.SetWinEventHook(
+            NativeMethods.EVENT_OBJECT_SHOW,
+            NativeMethods.EVENT_OBJECT_SHOW,
+            IntPtr.Zero,
+            _winEventDelegate,
+            0,
+            0,
+            NativeMethods.WINEVENT_OUTOFCONTEXT | NativeMethods.WINEVENT_SKIPOWNPROCESS);
     }
 
     private bool Automatic => _forceAutomatic || _settings.UseForFileDialogs;
 
     private void OnWinEvent(IntPtr hWinEventHook, uint eventType, IntPtr hwnd, int idObject, int idChild, uint dwEventThread, uint dwmsEventTime)
     {
-        if (_disposed || hwnd == IntPtr.Zero || eventType != NativeMethods.EVENT_SYSTEM_FOREGROUND)
+        if (_disposed || hwnd == IntPtr.Zero)
         {
             return;
         }
 
         try
         {
-            OnForeground(hwnd, retry: true);
+            if (eventType == NativeMethods.EVENT_SYSTEM_FOREGROUND)
+            {
+                OnForeground(hwnd);
+            }
+            else if (eventType == NativeMethods.EVENT_OBJECT_SHOW &&
+                     idObject == NativeMethods.OBJID_WINDOW && idChild == NativeMethods.CHILDID_SELF &&
+                     FileDialogTarget.GetClass(hwnd) == "#32770")
+            {
+                Log($"show {hwnd:X}");
+                ConsiderDialog(hwnd);
+            }
         }
         catch
         {
@@ -99,7 +122,7 @@ internal sealed class DialogPicker : IDisposable
         }
     }
 
-    private async void OnForeground(IntPtr hwnd, bool retry)
+    private void OnForeground(IntPtr hwnd)
     {
         Log($"foreground {hwnd:X} {FileDialogTarget.GetClass(hwnd)} session={_session is not null}");
         Native.GetWindowThreadProcessId(hwnd, out uint pid);
@@ -110,47 +133,98 @@ internal sealed class DialogPicker : IDisposable
         }
 
         FileDialogTarget? dialog = FileDialogTarget.TryInspect(hwnd);
-        if (dialog is null)
+        UpdateHotkey(registered: dialog is not null && !dialog.IsElevatedAboveUs());
+        ConsiderDialog(hwnd);
+    }
+
+    /// <summary>
+    /// Starts picking for a new dialog once it is ready. A slow dialog (a browser's, a busy PC, a
+    /// network folder) exists for seconds before it is shown and has its controls, so it is watched
+    /// until then. One that isn't in front is left for when it comes forward.
+    /// </summary>
+    private async void ConsiderDialog(IntPtr hwnd)
+    {
+        if (_seen.Contains(hwnd) || !_waiting.Add(hwnd))
         {
-            UpdateHotkey(registered: false);
-            if (retry)
+            return;
+        }
+
+        try
+        {
+            FileDialogTarget? dialog = await WaitUntilReadyAsync(hwnd);
+            if (dialog is null || _disposed || !IsInFront(hwnd))
             {
-                // A dialog may come forward before its controls are all made: look once more
-                await Task.Delay(350);
-                if (!_disposed && NativeMethods.GetForegroundWindow() == hwnd)
-                {
-                    OnForeground(hwnd, retry: false);
-                }
+                Log($"skip {hwnd:X} fileDialog={dialog is not null}");
+                return;
             }
 
-            return;
+            bool reachable = !dialog.IsElevatedAboveUs();
+            if (NativeMethods.GetForegroundWindow() == hwnd)
+            {
+                UpdateHotkey(registered: reachable);
+            }
+
+            if (!reachable || _session is not null)
+            {
+                return;
+            }
+
+            _seen.RemoveWhere(h => !NativeMethods.IsWindow(h));
+            if (!_seen.Add(hwnd) || !Automatic)
+            {
+                return;
+            }
+
+            (string exe, string display) = dialog.GetOwnerApp();
+            if (_settings.FileDialogExcludedApps.Contains(exe, StringComparer.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            // Let the dialog finish opening (it activates itself once more as it settles)
+            await Task.Delay(250);
+            if (!_disposed && _session is null && dialog.IsAlive)
+            {
+                Log($"start {hwnd:X} {exe}");
+                Start(dialog, display, exe);
+            }
+        }
+        catch (Exception ex)
+        {
+            // Never let a foreign window's oddity take Explorer2 down
+            Log($"consider {hwnd:X}: {ex.Message}");
+        }
+        finally
+        {
+            _waiting.Remove(hwnd);
+        }
+    }
+
+    /// <summary>The file dialog once it is shown with its controls made; null if it isn't one after 5 s.</summary>
+    private async Task<FileDialogTarget?> WaitUntilReadyAsync(IntPtr hwnd)
+    {
+        for (int waited = 0; waited <= 5000 && !_disposed && NativeMethods.IsWindow(hwnd); waited += 125)
+        {
+            if (FileDialogTarget.TryInspect(hwnd) is { IsAlive: true } dialog)
+            {
+                return dialog;
+            }
+
+            await Task.Delay(125);
         }
 
-        bool reachable = !dialog.IsElevatedAboveUs();
-        UpdateHotkey(registered: reachable);
-        if (!reachable || _session is not null)
-        {
-            return;
-        }
+        return null;
+    }
 
-        _seen.RemoveWhere(h => !NativeMethods.IsWindow(h));
-        if (!_seen.Add(hwnd) || !Automatic)
-        {
-            return;
-        }
-
-        (string exe, string display) = dialog.GetOwnerApp();
-        if (_settings.FileDialogExcludedApps.Contains(exe, StringComparer.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        // Let the dialog finish opening (it activates itself once more as it settles)
-        await Task.Delay(250);
-        if (!_disposed && _session is null && dialog.IsAlive)
-        {
-            Start(dialog, display, exe);
-        }
+    /// <summary>
+    /// The dialog, or the window it belongs to, is the one the user is in. Windows reports no
+    /// foreground window for a moment while it changes: then no other window is in front either.
+    /// </summary>
+    private static bool IsInFront(IntPtr hwnd)
+    {
+        IntPtr foreground = NativeMethods.GetForegroundWindow();
+        return foreground == IntPtr.Zero || foreground == hwnd ||
+               Native.GetAncestor(foreground, Native.GA_ROOTOWNER) == Native.GetAncestor(hwnd, Native.GA_ROOTOWNER);
     }
 
     /// <summary>Ctrl+E is Explorer2's only while a file dialog is in front.</summary>
@@ -483,6 +557,11 @@ internal sealed class DialogPicker : IDisposable
             NativeMethods.UnhookWinEvent(_hook);
         }
 
+        if (_showHook != IntPtr.Zero)
+        {
+            NativeMethods.UnhookWinEvent(_showHook);
+        }
+
         if (_hotkeyRegistered)
         {
             NativeMethods.UnregisterHotKey(_hotkeyWindow.Handle, HotkeyId);
@@ -538,6 +617,11 @@ internal sealed class DialogPicker : IDisposable
 
         [DllImport("user32.dll")]
         public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+        public const uint GA_ROOTOWNER = 3;
+
+        [DllImport("user32.dll")]
+        public static extern IntPtr GetAncestor(IntPtr hWnd, uint flags);
 
         [DllImport("user32.dll")]
         public static extern bool BringWindowToTop(IntPtr hWnd);
