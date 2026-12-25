@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
 
 PackageIdentifier: savilior.Explorer2
-PackageVersion: 1.5.0
+PackageVersion: 1.5.1
 Platform:
 - Windows.Desktop
 MinimumOSVersion: 10.0.19041.0
@@ -17,10 +17,10 @@ InstallModes:
 - interactive
 - silent
 UpgradeBehavior: uninstallPrevious
-ReleaseDate: 2026-12-14
+ReleaseDate: 2026-12-25
 Installers:
 - Architecture: x64
-  InstallerUrl: https://github.com/savilior/ExplorerSplit/releases/download/v1.5.0/Explorer2-v1.5.0-win-x64-standalone.zip
-  InstallerSha256: C46C4ADE0F0422CC7B7D74251BE1618149DE0D8D1D72C1B9F5CE923723CB8E6C
+  InstallerUrl: https://github.com/savilior/ExplorerSplit/releases/download/v1.5.1/Explorer2-v1.5.1-win-x64-standalone.zip
+  InstallerSha256: 52B0B34D614A0F1183AC661B2968C2F04A810A3BB3933C15B427C7407ACF42E0
 ManifestType: installer
 ManifestVersion: 1.10.0

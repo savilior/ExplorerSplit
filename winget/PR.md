@@ -1,9 +1,9 @@
-# winget-pkgs PR for Explorer2 1.5.0 (NOT SUBMITTED: waiting for approval)
+# winget-pkgs PR for Explorer2 1.5.1 (NOT SUBMITTED: waiting for approval)
 
-Manifests: `winget/manifests/s/savilior/Explorer2/1.5.0/` (version, installer, en-US locale; schema 1.10.0).
+Manifests: `winget/manifests/s/savilior/Explorer2/1.5.1/` (version, installer, en-US locale; schema 1.10.0).
 
 - Installer: the release's standalone zip, unpacked as a portable app. `ArchiveBinariesDependOnPath: true` puts the install folder on PATH instead of a symlink, because Explorer2.exe needs the `Tour` and `Bunny` folders next to it. Startup and *Replace Default File Explorer* then record the real exe path.
-- SHA-256 `C46C4ADE…23CB8E6C` matches both our local zip and GitHub's digest for the uploaded asset.
+- SHA-256 `52B0B34D…7ACF42E0` matches both our local zip and GitHub's digest for the uploaded asset.
 - `winget validate` passed locally (winget v1.30.320). `winget search` finds no existing `savilior.Explorer2` or Explorer2 package.
 - Not done: a local `winget install --manifest`. That needs the admin setting `LocalManifestFiles` turned on, which wasn't changed. The PR's own validation pipeline installs it in a VM.
 
@@ -18,12 +18,12 @@ Manifests: `winget/manifests/s/savilior/Explorer2/1.5.0/` (version, installer, e
 gh repo fork microsoft/winget-pkgs --clone=false
 git clone --filter=blob:none --no-checkout https://github.com/<your-github-user>/winget-pkgs "$env:TEMP\winget-pkgs"
 git -C "$env:TEMP\winget-pkgs" sparse-checkout set --no-cone /manifests/s/savilior/
-git -C "$env:TEMP\winget-pkgs" checkout -b savilior.Explorer2-1.5.0 origin/master
+git -C "$env:TEMP\winget-pkgs" checkout -b savilior.Explorer2-1.5.1 origin/master
 Copy-Item -Recurse winget\manifests\s\savilior "$env:TEMP\winget-pkgs\manifests\s\"
 git -C "$env:TEMP\winget-pkgs" add manifests/s/savilior
-git -C "$env:TEMP\winget-pkgs" commit -m "New package: savilior.Explorer2 version 1.5.0"
-git -C "$env:TEMP\winget-pkgs" push -u origin savilior.Explorer2-1.5.0
-gh pr create --repo microsoft/winget-pkgs --head <your-github-user>:savilior.Explorer2-1.5.0 --title "New package: savilior.Explorer2 version 1.5.0" --body-file winget\PR-body.md
+git -C "$env:TEMP\winget-pkgs" commit -m "New package: savilior.Explorer2 version 1.5.1"
+git -C "$env:TEMP\winget-pkgs" push -u origin savilior.Explorer2-1.5.1
+gh pr create --repo microsoft/winget-pkgs --head <your-github-user>:savilior.Explorer2-1.5.1 --title "New package: savilior.Explorer2 version 1.5.1" --body-file winget\PR-body.md
 ```
 
 The PR has to come from a fork. The first PR also asks you to agree to the Microsoft CLA, which you click yourself in the PR comment from the CLA bot.

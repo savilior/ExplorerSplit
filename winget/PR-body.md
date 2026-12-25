@@ -1,4 +1,4 @@
-- [x] Have you signed the [Contributor License Agreement](https://cla.opensource.microsoft.com/microsoft/winget-pkgs)?
+- [ ] Have you signed the [Contributor License Agreement](https://cla.opensource.microsoft.com/microsoft/winget-pkgs)?
 - [x] Is there a linked Issue? No, this is a new package.
 
 Manifests
@@ -8,7 +8,7 @@ Manifests
 - [ ] Have you tested your manifest locally with `winget install --manifest <path>`?
 - [x] Does your manifest conform to the [1.10 schema](https://github.com/microsoft/winget-pkgs/tree/master/doc/manifest/schema/1.10.0)?
 
-New package: **Explorer2** 1.5.0, a free, open-source (MIT) Windows File Explorer replacement with tabs, a split view and dual-pane keys, built on the native shell views.
+New package: **Explorer2** 1.5.1, a free, open-source (MIT) Windows File Explorer replacement with tabs, a split view and dual-pane keys, built on the native shell views.
 
 - Source and releases: https://github.com/savilior/ExplorerSplit
 - Installer: the release's standalone zip (self-contained .NET 8, x64) as a portable app. `ArchiveBinariesDependOnPath` is set because the exe reads its `Tour` and `Bunny` folders next to it.

@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
 
 PackageIdentifier: savilior.Explorer2
-PackageVersion: 1.5.0
+PackageVersion: 1.5.1
 PackageLocale: en-US
 Publisher: Savvy
 PublisherUrl: https://github.com/savilior
@@ -27,8 +27,8 @@ Tags:
 - tabs
 - windows-explorer
 ReleaseNotes: |-
-  Each split pane gets its own address bar, search box and navigation buttons; window commands move to a title-bar gear menu; My Documents opens your own documents folder (with Change location...); Ctrl/Alt-drop onto a favorite copies or moves files into it; title-bar ornaments belong to the theme; the bunny companion has new things to discover.
-ReleaseNotesUrl: https://github.com/savilior/ExplorerSplit/releases/tag/v1.5.0
+  Coming forward by itself for other apps' Open/Save dialogs is now off by default (Ctrl+E in a dialog brings Explorer2); slow dialogs are no longer missed; Control Panel pages stay with Windows when Explorer2 replaces File Explorer.
+ReleaseNotesUrl: https://github.com/savilior/ExplorerSplit/releases/tag/v1.5.1
 Documentations:
 - DocumentLabel: README
   DocumentUrl: https://github.com/savilior/ExplorerSplit#readme
