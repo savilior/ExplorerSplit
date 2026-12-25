@@ -12,7 +12,7 @@ I made Explorer2, a free, open-source (MIT) replacement for Windows File Explore
 
 - **Two panes in one window**, each with its own tabs and address bar. Mark files with Space, then F5 copies or F6 moves them to the other pane.
 - **Favorites instead of pinned folders:** groups, and groups inside groups, that open to the side when you rest the mouse on them. You can drop files on one to copy or move them into that folder.
-- **Workflows that save steps:** Open/Save dialogs in other apps let you pick the folder in Explorer2 instead, and Win+E can open it.
+- **Workflows that save steps:** press Ctrl+E in another app's Open/Save dialog to pick the folder in Explorer2 instead, and Win+E can open it.
 - **Themes with ornaments:** ten color themes (pastels, Space, 80's, Green Screen...), some with a drawn ornament behind the tabs, such as a vine, a Greek-key frieze, or a flowering branch with a bird. A theme editor lets viewers make their own and share it as one line of text.
 - **A bunny companion** that lives on the address bar. It's optional, and finding everything it does is up to you. I'm curious who finds them all, and finding them on camera could make a nice closing segment.
 

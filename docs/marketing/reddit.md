@@ -17,7 +17,7 @@ It hosts the real Windows shell view in every tab, so the file list, right-click
 **Two panes, one window.** Ctrl+Shift+S splits the window, and each pane gets its own tabs, address bar and search box. Drag files or whole tabs across. Mark files with Space, then F5 copies and F6 moves them to the other pane through Windows' own copy dialog, with undo. F3 is a quick viewer, F7 makes a new folder, F8 deletes to the Recycle Bin.
 
 **Workflows that save steps.**
-- When any app shows an Open or Save dialog, your Explorer2 window comes forward in the folder you're already in. Press OK and the dialog gets it.
+- Press Ctrl+E in another app's Open or Save dialog and your Explorer2 window comes forward in the folder you're already in. Press OK and the dialog gets it. There's a setting to make it come forward by itself.
 - A recent-folders list sits on the address bar, and a right-click on the taskbar icon lists your Favorites.
 - "Sync other pane" sends the other pane to the folder you're in.
 - Optionally, folders and Win+E open in Explorer2.

@@ -42,7 +42,7 @@ Split mode and its keyboard control are inspired by the dual-pane file managers 
 - **See more (…) menu for the pane** — Undo / Redo, Pin to Quick access, Compress to ZIP file, Add to favorites, Copy path, selection commands and Properties; in split mode also Sync other pane to this folder. Each split pane has its own.
 - **Gear menu for the window** (title bar, left of Minimize) — Connect to a media server, Add a network location, Map / Disconnect network drive, **Global Options** (File Explorer Options), Explorer2's **Preferences**, Take the tour and Open in Terminal.
 - **Native search in the active pane** — the same query engine as File Explorer (names, properties, `kind:`, `date:`, `size:` ...), updated as you type, with the **Search options** menu (Current folder / All subfolders, Date modified, Kind, Size, Other properties, Advanced options) and **Close search**. Advanced options are File Explorer's own settings; File contents applies at once, System files and Zipped folders after Explorer2 restarts.
-- **Open/Save dialogs from Explorer2** — when an app shows a Windows Open, Save or Select-folder dialog, your Explorer2 window comes forward, still in its folder; pick there and **OK** hands the folder (or the file to open) to the dialog. See [Open and Save dialogs](#open-and-save-dialogs).
+- **Open/Save dialogs from Explorer2** — press **Ctrl+E** in an app's Windows Open, Save or Select-folder dialog and your Explorer2 window comes forward, still in its folder; pick there and **OK** hands the folder (or the file to open) to the dialog. It can also come forward by itself (off by default). See [Open and Save dialogs](#open-and-save-dialogs).
 - **Optional default-Explorer replacement** — open folders and **Win+E** in Explorer2.
 - **Follows File Explorer's Folder Options** — new windows and tabs open to the *Open File Explorer to* location (Home, This PC or Downloads); hidden files, extensions, check boxes and the other view options come from the native views.
 - **Explorer2 button on File Explorer's title bar** — click the Explorer2 icon on a native File Explorer window to open that folder in Explorer2's split view.
@@ -66,7 +66,7 @@ Split mode and its keyboard control are inspired by the dual-pane file managers 
 3. Run `Explorer2.exe`. An Explorer2 window opens and an icon appears in the notification area (system tray).
 
    The app isn't code-signed yet, so Windows SmartScreen may show *"Windows protected your PC"* the first time. Click **More info → Run anyway**.
-4. Optional — in an Explorer2 window, open the **gear → Preferences** and turn on **Run at Windows Startup** and/or **Replace Default File Explorer** (opens folders and **Win+E** in Explorer2; **Win+Shift+E** or **Alt+Shift+E** still opens the native File Explorer). Save As / Open dialogs in other apps bring up Explorer2 separately, see [Open and Save dialogs](#open-and-save-dialogs).
+4. Optional — in an Explorer2 window, open the **gear → Preferences** and turn on **Run at Windows Startup** and/or **Replace Default File Explorer** (opens folders and **Win+E** in Explorer2; **Win+Shift+E** or **Alt+Shift+E** still opens the native File Explorer). Using Explorer2 for other apps' Save As / Open dialogs is a separate option, see [Open and Save dialogs](#open-and-save-dialogs).
 
 ### Build from source
 
@@ -230,7 +230,9 @@ The automatic view uses the Windows previewer for PDF and Office files, shows im
 
 ### Open and Save dialogs
 
-When any app shows a Windows **Open**, **Save As** or **Select folder** dialog, the Explorer2 window you used last comes forward with a bar under its title bar, for example *Choose a folder to save to — Notepad*, with **OK** and **Cancel**. It stays in its folder, so if you were already in the right place you just press **OK**.
+Press **Ctrl+E** in any app's Windows **Open**, **Save As** or **Select folder** dialog, and the Explorer2 window you used last comes forward with a bar under its title bar, for example *Choose a folder to save to — Notepad*, with **OK** and **Cancel**. It stays in its folder, so if you were already in the right place you just press **OK**. Explorer2 has to be running (a window or the tray icon).
+
+To have Explorer2 come forward by itself for every such dialog, turn on **...** → **Preferences** → **Open / Save Dialogs** → **Use Explorer2 for Open/Save Dialogs** (off by default).
 
 | In Explorer2 | What the dialog gets |
 |---|---|
@@ -244,8 +246,7 @@ When any app shows a Windows **Open**, **Save As** or **Select folder** dialog, 
 
 Then the dialog comes back to the front. **Dialog's folder** in the bar opens the folder the dialog is showing. Closing the dialog yourself ends picking.
 
-- **Ctrl+E** in any Open/Save dialog brings Explorer2 for it on demand (also for apps on the list below, or with the automatic mode off).
-- **Always use the normal dialog for *App*** in the bar puts that app on a list; its dialogs then stay as they are (Ctrl+E still works). **...** → **Preferences** → **Open / Save Dialogs** has the on/off switch and the list (click an app to take it off).
+- With the automatic mode on, **Always use the normal dialog for *App*** in the bar puts that app on a list; its dialogs then stay as they are (Ctrl+E still works). **...** → **Preferences** → **Open / Save Dialogs** has the on/off switch and the list (click an app to take it off).
 - If Windows keeps the keyboard in the app that opened the dialog (it can, right after you typed in that app), Explorer2 is still shown on top: click in it once to start.
 - Apps running as administrator are left alone: Windows doesn't let a normal app control their windows.
 - Microsoft Office (Word, Excel, PowerPoint) first shows its own **Open** / **Save As** page with recent places. That page isn't a Windows dialog, so Explorer2 doesn't come forward until you click **Browse**. To skip the page: **F12** (Save As) or **Ctrl+F12** (Open) go straight to the Windows dialog, or in the app tick **File** → **Options** → **Save** → **Don't show the Backstage when opening or saving files with keyboard shortcuts** so Ctrl+O / Ctrl+S do too.
@@ -262,8 +263,8 @@ Every window has the settings under **...** → **Preferences**.
 
 | Item | What it does |
 |---|---|
-| **Replace Default File Explorer** | Opens folders and **Win+E** in Explorer2. **Win+Shift+E** or **Alt+Shift+E** opens the native File Explorer, which stays open. It doesn't change **Save As / Open** dialogs in other apps (Word, browsers, ...): they run inside those apps. **Open / Save Dialogs** below controls whether Explorer2 comes forward for them |
-| **Open / Save Dialogs** | **Use Explorer2 for Open/Save Dialogs** (on by default): Explorer2 comes forward for other apps' file dialogs. Below it, the apps that always keep the normal dialog (click one to remove it). See [Open and Save dialogs](#open-and-save-dialogs) |
+| **Replace Default File Explorer** | Opens folders and **Win+E** in Explorer2. **Win+Shift+E** or **Alt+Shift+E** opens the native File Explorer, which stays open. It doesn't change **Save As / Open** dialogs in other apps (Word, browsers, ...): they run inside those apps. **Open / Save Dialogs** below controls whether Explorer2 comes forward for them by itself |
+| **Open / Save Dialogs** | **Use Explorer2 for Open/Save Dialogs** (off by default): Explorer2 comes forward by itself for other apps' file dialogs. Off, **Ctrl+E** in a dialog brings it. Below it, the apps that always keep the normal dialog (click one to remove it). See [Open and Save dialogs](#open-and-save-dialogs) |
 | **Start in Split Mode by Default** | New windows open with two panes |
 | **Always Use Details View & Group: None** | Forces Details view without grouping in every folder |
 | **Enable Title Bar Toggle Button** | Shows a split button on native File Explorer windows |

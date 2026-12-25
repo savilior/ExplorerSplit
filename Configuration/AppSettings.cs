@@ -153,8 +153,9 @@ internal sealed class AppSettings
     /// <summary>
     /// Explorer2 comes to the front when an app shows a Windows Open / Save / Select-folder dialog;
     /// OK in Explorer2 hands the folder or file to the dialog (see <see cref="UI.DialogPicker"/>).
+    /// Off by default: Ctrl+E in the dialog does it on demand.
     /// </summary>
-    public bool UseForFileDialogs { get; set; } = true;
+    public bool UseForFileDialogs { get; set; }
 
     /// <summary>
     /// Apps (exe names, e.g. "notepad.exe") whose dialogs stay normal: Explorer2 only comes for them
